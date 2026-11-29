@@ -11,7 +11,7 @@ import pytest
 
 from app.config import settings
 from app.pipeline.cleanup import clean_text
-from app.pipeline.extractor import generate_care_card, generate_soap
+from app.pipeline.extractor import _days, generate_care_card, generate_soap
 from app.pipeline.sourcing import verify_sources
 from app.providers.llm_mock import MockLLM
 from app.schemas import Patient, Segment, SoapNote
@@ -107,18 +107,99 @@ def test_unsourced_medicine_produces_block_flag() -> None:
     assert any(flag.type == "unsourced" and flag.severity == "block" for flag in flags)
 
 
+@pytest.mark.parametrize(
+    ("duration", "expected"),
+    [
+        ("5 days", 5),
+        ("five days", 5),
+        ("three days", 3),
+        ("teen din", 3),
+        ("paanch din", 5),
+        ("तीन दिन", 3),
+        ("Dolo 650 for 3 days", 3),
+        ("3 days then 5 days", None),
+        ("a few days", None),
+        ("three times daily", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_duration_words_are_normalized_without_guessing(
+    duration: str | None, expected: int | None
+) -> None:
+    assert _days(duration) == expected
+
+
 def test_care_card_numbers_and_schedule_come_from_soap() -> None:
     script = _script("hinglish_fever_penicillin")
     patient = _patient(script["patient_name"])
     note = asyncio.run(generate_soap(_segments(script), patient))
-    card = asyncio.run(generate_care_card(note, patient, "hi"))
+    card = asyncio.run(
+        generate_care_card(
+            note, patient, "hi", display_name=script.get("display_name")
+        )
+    )
     assert card.language == "hi"
+    assert card.greeting == "नमस्ते रमेश जी,"
     assert [item.days for item in card.medicine_schedule] == [5, 3]
     assert card.medicine_schedule[1].morning
     assert card.medicine_schedule[1].afternoon
     assert card.medicine_schedule[1].night
     assert card.medicine_schedule[1].name_local == "डोलो 650 (Dolo 650)"
     assert "objective.findings" in note.missing_fields
+
+
+def test_care_card_wording_prompt_never_sees_patient_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[dict[str, Any]] = []
+    real = MockLLM()
+
+    async def recording_extract(
+        prompt: str, payload: dict[str, Any], schema: dict[str, Any]
+    ) -> Any:
+        captured.append(payload)
+        return await real.extract(prompt, payload, schema)
+
+    monkeypatch.setattr(
+        "app.pipeline.extractor.get_llm", lambda: _Recording(recording_extract)
+    )
+    script = _script("hinglish_fever_penicillin")
+    patient = _patient(script["patient_name"])
+    note = asyncio.run(generate_soap(_segments(script), patient))
+    captured.clear()
+
+    card = asyncio.run(generate_care_card(note, patient, "en", display_name="Ram"))
+
+    assert len(captured) == 1
+    payload_text = json.dumps(captured[0], ensure_ascii=False)
+    assert "patient" not in captured[0]
+    assert patient.name not in payload_text
+    assert "penicillin" not in payload_text
+    assert card.greeting == "Hello Ram,"
+
+
+@pytest.mark.parametrize(
+    ("language", "display_name", "expected"),
+    [
+        ("en", "Ram", "Hello Ram,"),
+        ("hi", "रमेश", "नमस्ते रमेश जी,"),
+        ("kn", "ಅನನ್ಯಾ", "ನಮಸ್ಕಾರ ಅನನ್ಯಾ,"),
+        ("en", None, "Hello,"),
+        ("hi", None, "नमस्ते जी,"),
+        ("kn", None, "ನಮಸ್ಕಾರ,"),
+    ],
+)
+def test_greeting_uses_supplied_name_and_requested_language(
+    language: str, display_name: str | None, expected: str
+) -> None:
+    script = _script("hinglish_fever_penicillin")
+    patient = _patient(script["patient_name"])
+    note = asyncio.run(generate_soap(_segments(script), patient))
+    card = asyncio.run(
+        generate_care_card(note, patient, language, display_name=display_name)
+    )
+    assert card.greeting == expected
 
 
 @pytest.mark.parametrize(

@@ -5,8 +5,11 @@ Factories live in `base.py`; Member B reaches them through
 
 | Env | Default | Behaviour |
 |---|---|---|
-| `LLM_PROVIDER=mock` | yes | Deterministic extraction for the three demo scripts; no network. |
+| `LLM_PROVIDER=mock` | code default | Deterministic extraction for the three demo scripts; no network. |
+| `LLM_PROVIDER=gemini` | set in `.env` | Needs `GEMINI_API_KEY`; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. Uses native `generateContent` with JSON mode. |
 | `LLM_PROVIDER=openai_compat` | | Needs `LLM_BASE_URL`, `LLM_API_KEY`, optional `LLM_MODEL`. Uses `/chat/completions` with JSON mode. |
+| `GEMINI_BASE_URL` | Google default | Optional override for the Gemini REST base URL. |
+| `GEMINI_TIMEOUT` | `60` | Request timeout in seconds. |
 | `TTS_PROVIDER=sarvam` | when key present | Sarvam Bulbul via `POST /text-to-speech`; base64 `audios` decoded, 2,000-char sentence chunks, one retry on 429/5xx. |
 | `TTS_PROVIDER=browser` | no key | `supports()` is false; Member A uses `window.speechSynthesis`. |
 | `TTS_PROVIDER=mock` | | Offline marker returning `ID3-MOCK-AUDIO` for tests. |
@@ -16,6 +19,28 @@ Factories live in `base.py`; Member B reaches them through
 | `SARVAM_STT_MODEL` | `saaras:v4` | STT model for both REST and batch jobs. |
 | `SARVAM_DIARIZE_ON_END` | unset | Set to `1` to opt in to batch diarization on every End; otherwise pass `?diarize=true`. |
 | `SARVAM_KEYTERMS_FILE` | `data/drugs.json` | Optional override for drug-brand keyterms (max 50). |
+
+## Gemini LLM demo
+
+The repo-root `.env` is loaded automatically on app import. Add your Google AI
+Studio key to `GEMINI_API_KEY`; leave `LLM_PROVIDER=gemini` to use it. No SDK is
+needed — the provider uses `httpx` and native `generateContent`.
+
+```powershell
+cd backend
+$env:PYTHONIOENCODING="utf-8"
+.\.venv\Scripts\python -m app.pipeline.extractor data/demo_scripts/hinglish_fever_penicillin.json
+```
+
+This runs the same demo as the mock provider but calls Gemini. Each consultation
+needs two calls: SOAP extraction and care-card wording. For offline runs set
+`LLM_PROVIDER=mock`. Pytest forces offline mock providers, so a local Gemini or
+Sarvam key is never used by the test suite.
+
+The provider requests JSON mode but keeps the Pydantic schema in the prompt;
+blocked prompts, truncated output and invalid JSON fail closed — no clinical
+data is invented. `GEMINI_MODEL=gemini-3.5-flash-lite` is the default; check
+your AI Studio free-tier availability and override if needed.
 
 ## Sarvam STT CLI smoke test
 
@@ -93,7 +118,13 @@ tracks in Member A's recorder remain the most robust option.
 ## Extraction safety
 
 - Only usable segments (confidence ≥ threshold or `doctor_fixed`) reach the LLM.
-- The care-card prompt writes wording only; `extractor.py` fills medicine names,
-  numbers and the ☀️/🌤️/🌙 schedule from the SOAP note.
+- The care-card prompt writes wording only; `extractor.py` fills the greeting,
+  medicine names, numbers and the ☀️/🌤️/🌙 schedule from the SOAP note. The LLM
+  never receives the synthetic `Patient` row. Add `"display_name"` to a demo
+  script to use a name spoken in that consultation; without it the greeting is
+  neutral instead of showing synthetic patient data.
 - Invalid JSON is retried once with the validation error appended, then fails
   with "Could not generate notes — retry" — never partial clinical output.
+- Medicine day counts accept digits and number words (`5`, `five`, `teen`,
+  `paanch`, `तीन`); vague or conflicting durations stay `null` instead of being
+  guessed.

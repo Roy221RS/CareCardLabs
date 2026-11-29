@@ -29,7 +29,6 @@ T = TypeVar("T")
 _CARD_WORDING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "greeting": {"type": "string"},
         "diet": {"type": "array", "items": {"type": "string"}},
         "rest": {"type": "string"},
         "hydration": {"type": "string"},
@@ -41,14 +40,12 @@ _CARD_WORDING_SCHEMA: dict[str, Any] = {
         },
     },
     "required": [
-        "greeting", "diet", "rest", "hydration", "red_flags", "follow_up",
-        "instructions",
+        "diet", "rest", "hydration", "red_flags", "follow_up", "instructions",
     ],
 }
 
 
 class CardWording(BaseModel):
-    greeting: str | None = None
     diet: list[str] = []
     rest: str | None = None
     hydration: str | None = None
@@ -82,6 +79,35 @@ _GENERIC_INSTRUCTION = {
     "kn": "ವೈದ್ಯರು ಹೇಳಿದಂತೆ ತೆಗೆದುಕೊಳ್ಳಿ.",
     "en": "Take as directed by your doctor.",
 }
+
+# The greeting is built here, never by the LLM: it must use the requested
+# language and a name that was actually supplied for the card (not a synthetic
+# demo patient). An absent name produces a neutral greeting.
+_GREETING_TEMPLATES = {
+    "en": "Hello{name},",
+    "hi": "नमस्ते{name} जी,",
+    "kn": "ನಮಸ್ಕಾರ{name},",
+}
+
+# LLM output is free text: "5 days", "five days", "teen din" and "तीन दिन"
+# all mean the same schedule length. Unknown or ambiguous forms stay null.
+_NUMBER_WORDS: dict[str, int] = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "fifteen": 15, "twenty": 20,
+    "ek": 1, "do": 2, "teen": 3, "chaar": 4, "char": 4, "paanch": 5,
+    "panch": 5, "chhah": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+    "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पाँच": 5, "पाच": 5,
+    "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+    "ಒಂದು": 1, "ಎರಡು": 2, "ಮೂರು": 3, "ನಾಲ್ಕು": 4, "ಐದು": 5,
+    "ಆರು": 6, "ಏಳು": 7, "ಎಂಟು": 8, "ಒಂಬತ್ತು": 9, "ಹತ್ತು": 10,
+}
+_DAY_WORDS = {"day", "days", "din", "दिन", "ದಿನ"}
+# Unicode word boundaries alone split Devanagari/Kannada vowel signs from their
+# base letters, so keep those blocks intact as token characters.
+_TOKEN_RE = re.compile(
+    r"\d+|(?:[^\W\d_]|[\u0900-\u097f\u0c80-\u0cff])+", re.UNICODE
+)
 
 
 async def _validated_extract(
@@ -135,8 +161,38 @@ def _slots(frequency: str | None) -> tuple[bool, bool, bool]:
 
 
 def _days(duration: str | None) -> int | None:
-    match = re.search(r"\d+", duration or "")
-    return int(match.group()) if match else None
+    """Extract a countable day length, never guessing from vague wording."""
+    if not duration:
+        return None
+    tokens = _TOKEN_RE.findall(duration.lower())
+    if not tokens:
+        return None
+
+    # A number directly attached to a day word is the strongest signal. This
+    # also ignores unrelated digits such as the strength in "Dolo 650".
+    adjacent: list[int] = []
+    digits: list[int] = []
+    for index, token in enumerate(tokens):
+        value: int | None = None
+        if token.isdigit():
+            value = int(token)
+            digits.append(value)
+        else:
+            value = _NUMBER_WORDS.get(token)
+        if value is None:
+            continue
+        if index + 1 < len(tokens) and tokens[index + 1] in _DAY_WORDS:
+            adjacent.append(value)
+
+    if len(adjacent) == 1:
+        return adjacent[0]
+    if adjacent:
+        return None  # two stated durations — do not pick one arbitrarily
+    if any(token in _DAY_WORDS for token in tokens):
+        return None  # e.g. "a few days" has no clear count
+    if len(digits) == 1:
+        return digits[0]  # backward-compatible with plain numeric durations
+    return None
 
 
 def _food(timing: str | None) -> str | None:
@@ -153,8 +209,17 @@ def _local_name(brand: str, language: str) -> str:
     return f"{local} ({brand})" if local else brand
 
 
+def _greeting(language: str, display_name: str | None) -> str:
+    template = _GREETING_TEMPLATES.get(language, _GREETING_TEMPLATES["en"])
+    name = (display_name or "").strip()
+    return template.format(name=f" {name}" if name else "")
+
+
 def _build_card(
-    note: SoapNote, language: str, wording: CardWording
+    note: SoapNote,
+    language: str,
+    wording: CardWording,
+    display_name: str | None = None,
 ) -> CareCard:
     schedule: list[CardMedicine] = []
     for medicine in note.plan.medicines:
@@ -174,7 +239,7 @@ def _build_card(
         )
     return CareCard(
         language=language,
-        greeting=wording.greeting,
+        greeting=_greeting(language, display_name),
         medicine_schedule=schedule,
         diet=wording.diet,
         rest=wording.rest,
@@ -185,19 +250,28 @@ def _build_card(
 
 
 async def generate_care_card(
-    note: SoapNote, patient: Patient, language: str
+    note: SoapNote,
+    patient: Patient,
+    language: str,
+    *,
+    display_name: str | None = None,
 ) -> CareCard:
-    """LLM writes wording only; code fills names, numbers and the schedule."""
+    """LLM writes wording only; code fills names, numbers and the schedule.
+
+    ``display_name`` is the name spoken in the consultation. When omitted, the
+    card uses a neutral greeting instead of leaking a synthetic demo name.
+    """
+    # The LLM never sees the Patient row: demo/allergy fields there are not part
+    # of the consultation transcript and must not leak into patient-facing text.
     payload: dict[str, Any] = {
         "kind": "care_card",
-        "patient": patient.model_dump(mode="json"),
         "note": note.model_dump(mode="json"),
         "language": language,
     }
     wording = await _validated_extract(
         _CARD_PROMPT, payload, _CARD_WORDING_SCHEMA, CardWording.model_validate
     )
-    return _build_card(note, language, wording)
+    return _build_card(note, language, wording, display_name=display_name)
 
 
 def _cli(script_path: str) -> None:
@@ -236,7 +310,12 @@ def _cli(script_path: str) -> None:
         )
     note = asyncio.run(generate_soap(segments, patient))
     card = asyncio.run(
-        generate_care_card(note, patient, data.get("language") or "hi")
+        generate_care_card(
+            note,
+            patient,
+            data.get("language") or "hi",
+            display_name=data.get("display_name"),
+        )
     )
     output = json.dumps(
         {"note": note.model_dump(mode="json"), "care_card": card.model_dump(mode="json")},

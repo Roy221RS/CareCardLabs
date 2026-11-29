@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from app.providers import base
+from app.providers.llm_gemini import GeminiLLM
 from app.providers.llm_mock import MockLLM
 from app.providers.stt_mock import MockSTT
 from app.providers.stt_sarvam import SarvamSTT
@@ -66,6 +67,19 @@ def test_get_llm_defaults_to_offline_mock(monkeypatch: pytest.MonkeyPatch) -> No
 def test_openai_compat_requires_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(base, "settings", _settings(llm_provider="openai_compat"))
     with pytest.raises(RuntimeError, match="LLM_BASE_URL and LLM_API_KEY"):
+        base.get_llm()
+
+
+def test_get_llm_gemini_returns_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(base, "settings", _settings(llm_provider="gemini"))
+    assert isinstance(base.get_llm(), GeminiLLM)
+
+
+def test_get_llm_gemini_requires_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(base, "settings", _settings(llm_provider="gemini"))
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY is required"):
         base.get_llm()
 
 

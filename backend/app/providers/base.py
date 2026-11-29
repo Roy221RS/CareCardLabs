@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
@@ -72,6 +73,12 @@ def get_llm() -> LLMProvider:
         from .llm_openai_compat import OpenAICompatLLM
 
         return OpenAICompatLLM()
+    if name == "gemini":
+        if not os.getenv("GEMINI_API_KEY"):
+            raise RuntimeError("GEMINI_API_KEY is required for Gemini LLM")
+        from .llm_gemini import GeminiLLM
+
+        return GeminiLLM()
     from .llm_mock import MockLLM
 
     return MockLLM()

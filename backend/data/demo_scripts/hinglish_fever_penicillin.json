@@ -1,6 +1,7 @@
 {
   "id": "hinglish_fever_penicillin",
   "patient_name": "Ramesh Kumar",
+  "display_name": "रमेश",
   "language": "hi",
   "segments": [
     {
