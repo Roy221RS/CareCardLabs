@@ -23,7 +23,6 @@ def list_scripts() -> list[dict[str, Any]]:
         scripts.append(
             {
                 "id": data.get("id", path.stem),
-                "patient_name": data.get("patient_name"),
                 "language": data.get("language"),
                 "segment_count": len(data.get("segments", [])),
             }

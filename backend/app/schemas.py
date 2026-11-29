@@ -5,7 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+# Provenance tag for values a doctor typed during review. These values are
+# real, but they are not spoken in the transcript, so they must not be treated
+# as unsourced extractions.
+DOCTOR_MANUAL_SOURCE = "doctor_manual"
 
 
 class Patient(BaseModel):
@@ -15,13 +20,13 @@ class Patient(BaseModel):
 
     id: int
     name: str
-    age_years: int
-    weight_kg: float
-    sex: str
-    phone: str
+    age_years: int | None = None
+    weight_kg: float | None = None
+    sex: str | None = None
+    phone: str | None = None
     preferred_language: str
-    allergies: list[str]
-    active_medicines: list[str]
+    allergies: list[str] = []
+    active_medicines: list[str] = []
     is_synthetic: bool
 
 
@@ -106,7 +111,6 @@ class SegmentPatch(BaseModel):
 
 class DemoScript(BaseModel):
     id: str
-    patient_name: str | None
     language: str | None
     segment_count: int
 
@@ -116,6 +120,7 @@ class Symptom(BaseModel):
     name: str
     duration: str | None = None
     source_segment_ids: list[int] = []
+    source: str | None = None
 
 
 class Vital(BaseModel):
@@ -124,6 +129,7 @@ class Vital(BaseModel):
     value: str
     unit: str | None = None
     source_segment_ids: list[int] = []
+    source: str | None = None
 
 
 class Subjective(BaseModel):
@@ -171,11 +177,49 @@ class Medicine(BaseModel):
     source: str | None = None
 
 
+class AdviceItem(BaseModel):
+    """A doctor-spoken (or doctor-entered) non-drug instruction.
+
+    ``source_segment_ids`` is required for speech-derived advice. Manual
+    entries carry ``source="doctor_manual"`` and an empty citation list.
+    """
+
+    id: str
+    text: str
+    category: Literal[
+        "diet", "rest", "hydration", "red_flag", "follow_up", "general"
+    ] = "general"
+    source_segment_ids: list[int] = []
+    source: str | None = None
+
+
 class Plan(BaseModel):
     medicines: list[Medicine] = []
     lab_orders: list[dict[str, Any]] = []
     follow_up: str | None = None
-    advice: list[str] = []
+    follow_up_source_segment_ids: list[int] = []
+    advice: list[AdviceItem] = []
+
+    @field_validator("advice", mode="before")
+    @classmethod
+    def _coerce_legacy_advice(cls, value: Any) -> Any:
+        """Old fixtures used plain strings; keep them readable but unsourced."""
+        if not isinstance(value, list):
+            return value
+        result: list[Any] = []
+        for index, item in enumerate(value, start=1):
+            if isinstance(item, str):
+                result.append(
+                    {
+                        "id": f"adv_legacy_{index}",
+                        "text": item,
+                        "category": "general",
+                        "source_segment_ids": [],
+                    }
+                )
+            else:
+                result.append(item)
+        return result
 
 
 class SoapNote(BaseModel):
@@ -184,6 +228,9 @@ class SoapNote(BaseModel):
     assessment: Assessment
     plan: Plan
     missing_fields: list[str] = []
+    # Dotted paths the doctor filled in during review. Distinct from an
+    # "unsourced" flag: the value is explicitly attributed to the doctor.
+    doctor_entered: list[str] = []
 
 
 class CardMedicine(BaseModel):
@@ -195,6 +242,7 @@ class CardMedicine(BaseModel):
     food: str | None = None
     days: int | None = None
     instruction_local: str | None = None
+    source: str | None = None
 
 
 class CareCard(BaseModel):
@@ -206,6 +254,7 @@ class CareCard(BaseModel):
     hydration: str | None = None
     red_flags: list[str] = []
     follow_up: str | None = None
+    doctor_entered: list[str] = []
 
 
 class SafetyFlagCreate(BaseModel):
@@ -240,6 +289,32 @@ class GenerateResponse(BaseModel):
     flags: list[SafetyFlag]
 
 
+class MissingField(BaseModel):
+    """An empty clinical field the doctor can fill during review."""
+
+    path: str
+    label: str
+    kind: str
+    target: Literal["note", "care_card"]
+
+
+class ManualEntry(BaseModel):
+    """A doctor-entered value with fixed ``doctor_manual`` provenance."""
+
+    target: Literal["note", "care_card"]
+    field_path: str
+    value: Any
+
+
+class ManualEntryResponse(BaseModel):
+    note: SoapNote | None
+    note_version: int | None
+    care_card: CareCard | None
+    care_card_version: int | None
+    flags: list[SafetyFlag]
+    care_card_synced: bool = False
+
+
 class ReviewResponse(BaseModel):
     consultation: Consultation
     patient: Patient
@@ -249,6 +324,7 @@ class ReviewResponse(BaseModel):
     care_card: CareCard | None
     flags: list[SafetyFlag]
     segments: list[Segment]
+    missing_fields: list[MissingField] = []
 
 
 class NotePatch(BaseModel):
@@ -285,5 +361,5 @@ class FlagResolveRequest(BaseModel):
 
 
 class WhatsAppText(BaseModel):
-    phone: str
+    phone: str | None
     text: str

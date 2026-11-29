@@ -1,0 +1,56 @@
+{
+  "id": "hinglish_fever_penicillin",
+  "display_name": "रमेश",
+  "language": "hi",
+  "segments": [
+    {
+      "speaker": "patient",
+      "text": "Doctor, umm, mujhe teen din se fever hai aur body pain bhi ho raha hai.",
+      "language": "mixed",
+      "confidence": 0.93,
+      "delay_ms": 1500
+    },
+    {
+      "speaker": "doctor",
+      "text": "Any cough or cold? Temperature kitna tha?",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "Halka cough hai. Kal raat 101 tha.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Likely viral fever, with throat infection. Augmentin 625, one tablet twice daily after food for five days.",
+      "language": "en",
+      "confidence": 0.94,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "And Dolo 650, one tablet after food, twice... no, thrice daily for three days.",
+      "language": "en",
+      "confidence": 0.91,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "patient",
+      "text": "Haan, samajh gaya, thik hai.",
+      "language": "mixed",
+      "confidence": 0.62,
+      "delay_ms": 1400
+    },
+    {
+      "speaker": "doctor",
+      "text": "Paani zyada piyo, rest karo. Agar saans lene mein dikkat ho toh turant aana.",
+      "language": "hi",
+      "confidence": 0.9,
+      "delay_ms": 1800
+    }
+  ]
+}

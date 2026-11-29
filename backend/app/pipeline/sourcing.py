@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app.pipeline.drug_matcher import get_drug_by_brand, normalize
-from app.schemas import SafetyFlagCreate, Segment, SoapNote
+from app.schemas import DOCTOR_MANUAL_SOURCE, SafetyFlagCreate, Segment, SoapNote
 
 
 def _contains(text: str, needle: str) -> bool:
@@ -53,6 +53,16 @@ def verify_sources(note: SoapNote, segments: list[Segment]) -> list[SafetyFlagCr
     flags: list[SafetyFlagCreate] = []
 
     for medicine in note.plan.medicines:
+        if getattr(medicine, "source", None) == DOCTOR_MANUAL_SOURCE:
+            flags.append(
+                SafetyFlagCreate(
+                    type="doctor_entered",
+                    severity="info",
+                    message=f"Medicine {medicine.brand} was entered manually by the doctor",
+                    related_item_id=medicine.id,
+                )
+            )
+            continue
         missing = [
             sid for sid in medicine.source_segment_ids if sid not in by_id
         ]
@@ -92,6 +102,16 @@ def verify_sources(note: SoapNote, segments: list[Segment]) -> list[SafetyFlagCr
             )
 
     for vital in note.objective.vitals:
+        if getattr(vital, "source", None) == DOCTOR_MANUAL_SOURCE:
+            flags.append(
+                SafetyFlagCreate(
+                    type="doctor_entered",
+                    severity="info",
+                    message=f"Vital {vital.name} was entered manually by the doctor",
+                    related_item_id=vital.id,
+                )
+            )
+            continue
         missing = [sid for sid in vital.source_segment_ids if sid not in by_id]
         if not vital.source_segment_ids:
             flags.append(
@@ -123,6 +143,40 @@ def verify_sources(note: SoapNote, segments: list[Segment]) -> list[SafetyFlagCr
                     severity="block",
                     message=f"Cited segments do not mention {vital.value}",
                     related_item_id=vital.id,
+                )
+            )
+
+    for advice in note.plan.advice:
+        if getattr(advice, "source", None) == DOCTOR_MANUAL_SOURCE:
+            flags.append(
+                SafetyFlagCreate(
+                    type="doctor_entered",
+                    severity="info",
+                    message=f"Advice {advice.id} was entered manually by the doctor",
+                    related_item_id=advice.id,
+                )
+            )
+            continue
+        missing = [sid for sid in advice.source_segment_ids if sid not in by_id]
+        if not advice.source_segment_ids:
+            flags.append(
+                SafetyFlagCreate(
+                    type="unsourced",
+                    severity="block",
+                    message=f"Advice {advice.id} has no source segment",
+                    related_item_id=advice.id,
+                )
+            )
+        elif missing:
+            flags.append(
+                SafetyFlagCreate(
+                    type="unsourced",
+                    severity="block",
+                    message=(
+                        f"Advice {advice.id} cites missing segments: "
+                        + ", ".join(str(sid) for sid in missing)
+                    ),
+                    related_item_id=advice.id,
                 )
             )
 
