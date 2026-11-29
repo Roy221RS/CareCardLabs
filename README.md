@@ -25,6 +25,20 @@ npm run dev
 
 From the repo root, `make dev` runs both servers together; `make test` runs the backend tests.
 
+## One-command demo (Docker)
+
+No `.env` file or API keys are needed:
+
+```bash
+docker compose up --build
+```
+
+Open `http://localhost:3000/docs` for the API, or `http://localhost:3000/api/health`
+for the health check. Host port 3000 maps to the backend on 8000. Speech and TTS
+features return a clear "key not set" message until a provider key is supplied;
+the rest of the demo works without keys. Member A's frontend will take port 3000
+when it lands.
+
 ## Tests
 
 ```bash
