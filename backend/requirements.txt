@@ -1,0 +1,11 @@
+# Phase 0 backend dependencies. Versions track the fixed stack in plan .md.
+fastapi>=0.110,<1
+uvicorn[standard]>=0.29,<1
+sqlmodel>=0.0.22,<1
+sqlalchemy>=2.0,<3
+pydantic>=2.6,<3
+python-multipart>=0.0.9
+pytest>=8,<10
+httpx>=0.27,<1
+httpx2>=2.0,<3          # Starlette TestClient uses this on recent Starlette
+rapidfuzz>=3.7,<4
