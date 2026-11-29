@@ -1,0 +1,49 @@
+{
+  "id": "kanglish_child_fever",
+  "patient_name": "Ananya Gowda",
+  "language": "kn",
+  "segments": [
+    {
+      "speaker": "patient",
+      "text": "Magu ge eradu dina inda jwara ide, ennu.",
+      "language": "mixed",
+      "confidence": 0.92,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Viral fever likely. Weight twenty kg? Temperature how much?",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 1900
+    },
+    {
+      "speaker": "patient",
+      "text": "102 tha kal raat.",
+      "language": "mixed",
+      "confidence": 0.93,
+      "delay_ms": 1500
+    },
+    {
+      "speaker": "doctor",
+      "text": "Dolo 650, one tablet twice... no, thrice daily after food for three days.",
+      "language": "en",
+      "confidence": 0.92,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "patient",
+      "text": "Hmm, haan, ok.",
+      "language": "mixed",
+      "confidence": 0.61,
+      "delay_ms": 1300
+    },
+    {
+      "speaker": "doctor",
+      "text": "Magu ge neeru kudisali, rest madli. Jwara jasi iddre turtu banni.",
+      "language": "kn",
+      "confidence": 0.91,
+      "delay_ms": 2000
+    }
+  ]
+}

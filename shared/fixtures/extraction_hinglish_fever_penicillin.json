@@ -1,0 +1,71 @@
+{
+  "subjective": {
+    "chief_complaint": "Fever and body ache",
+    "symptoms": [
+      {
+        "id": "sym1",
+        "name": "Fever",
+        "duration": "3 days",
+        "source_segment_ids": [1]
+      }
+    ],
+    "history_notes": null
+  },
+  "objective": {
+    "vitals": [
+      {
+        "id": "vit1",
+        "name": "Temperature",
+        "value": "101",
+        "unit": "°F",
+        "source_segment_ids": [3]
+      }
+    ],
+    "findings": []
+  },
+  "assessment": {
+    "provisional_diagnosis": "Viral fever with throat infection",
+    "icd10_suggested": {
+      "code": "B34.9",
+      "label": "Viral infection, unspecified",
+      "is_suggestion": true
+    },
+    "source_segment_ids": [4]
+  },
+  "plan": {
+    "medicines": [
+      {
+        "id": "med1",
+        "brand": "Augmentin 625",
+        "generic": "Amoxicillin + Clavulanic acid",
+        "strength": "625 mg",
+        "dose": "1 tablet",
+        "frequency": "twice daily",
+        "timing": "after food",
+        "duration": "5 days",
+        "corrected": null,
+        "source_segment_ids": [4]
+      },
+      {
+        "id": "med2",
+        "brand": "Dolo 650",
+        "generic": "Paracetamol",
+        "strength": "650 mg",
+        "dose": "1 tablet",
+        "frequency": "thrice daily",
+        "timing": "after food",
+        "duration": "3 days",
+        "corrected": {
+          "field": "frequency",
+          "previous": "twice daily",
+          "final": "thrice daily"
+        },
+        "source_segment_ids": [5]
+      }
+    ],
+    "lab_orders": [],
+    "follow_up": "After 3 days if fever persists",
+    "advice": ["Drink plenty of water", "Rest"]
+  },
+  "missing_fields": ["objective.findings", "plan.lab_orders"]
+}

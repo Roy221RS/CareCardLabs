@@ -981,7 +981,12 @@ def test_error_mapping(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> None:
         assert client.patch(f"/api/segments/{segment_id}", json={"speaker": "nurse"}).status_code == 422
         assert client.patch(f"/api/segments/999999", json={"speaker": "doctor"}).status_code == 404
 
-        monkeypatch.delitem(sys.modules, "app.pipeline.extractor", raising=False)
+        def missing_extractor(*_args, **_kwargs):
+            raise ModuleNotFoundError("No module named 'app.pipeline.extractor'")
+
+        # The real C extractor now ships, so simulate an unavailable provider
+        # at the router's imported reference instead of deleting a module.
+        monkeypatch.setattr("app.routers.notes.call_generate_soap", missing_extractor)
         unavailable = client.post(
             f"/api/consultations/{consultation_id}/generate",
             json={"care_card_language": "hi"},
