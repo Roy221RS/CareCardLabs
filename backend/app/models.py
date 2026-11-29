@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Column, JSON
+from sqlalchemy import Column, JSON, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -61,6 +61,32 @@ class TranscriptSegment(SQLModel, table=True):
     flag_reason: str | None = None
     doctor_fixed: bool = False
     corrections: list[dict[str, Any]] = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
+    )
+
+
+class AudioChunk(SQLModel, table=True):
+    """Phase 10: buffered audio chunks so IndexedDB retries keep `seq` order.
+
+    A's offline queue uploads chunks in order on reconnect, but a network
+    hiccup can still deliver a later chunk first. STT results are stored here
+    until every earlier chunk has arrived, then flushed as ordered segments.
+    """
+
+    __tablename__ = "audio_chunk"
+    __table_args__ = (
+        UniqueConstraint("consultation_id", "seq", name="uq_audio_chunk_consultation_seq"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    consultation_id: int = Field(foreign_key="consultation.id", index=True)
+    seq: int
+    mime: str = "audio/webm"
+    raw_json: list[dict[str, Any]] = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
+    )
+    status: str = "pending"  # "pending" | "processed"
+    segment_ids: list[int] = Field(
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
     )
 
