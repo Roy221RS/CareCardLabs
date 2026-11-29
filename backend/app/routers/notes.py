@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from typing import Any
 
@@ -20,10 +21,14 @@ from app.models import TranscriptSegment, utcnow
 from app.pipeline.drug_matcher import get_drugs
 from app.pipeline.extraction_bridge import call_generate_care_card, call_generate_soap
 from app.pipeline.language import is_uncertain
+from app.pipeline.missing_fields import review_worklist
 from app.routers.audio import pregenerate_audio
 from app.safety.engine import run_checks, upsert_flags
 from app.whatsapp_text import build_message
 from app.schemas import (
+    DOCTOR_MANUAL_SOURCE,
+    AdviceItem,
+    CardMedicine,
     CareCard,
     CareCardPatch,
     CareCardResponse,
@@ -31,6 +36,9 @@ from app.schemas import (
     FlagResolveRequest,
     GenerateRequest,
     GenerateResponse,
+    ManualEntry,
+    ManualEntryResponse,
+    Medicine,
     NotePatch,
     NoteResponse,
     Patient,
@@ -231,7 +239,8 @@ def _apply_patch(data: dict[str, Any], field_path: str | None, value: Any, remov
             else:
                 container.append(value)
         else:
-            raise HTTPException(status_code=422, detail="List patches need an object value")
+            # Scalar values (e.g. a doctor-typed diet line) are appended.
+            container.append(value)
     elif isinstance(container, dict):
         if remove:
             container.pop(key, None)
@@ -240,6 +249,188 @@ def _apply_patch(data: dict[str, Any], field_path: str | None, value: Any, remov
     else:
         raise HTTPException(status_code=422, detail="Invalid field_path")
     return data
+
+
+def _item_ids_at_path(data: dict[str, Any], field_path: str) -> set[str]:
+    """IDs already present in the list targeted by a manual entry."""
+    try:
+        container, _ = _container_for_path(data, field_path)
+    except HTTPException:
+        return set()
+    if not isinstance(container, list):
+        return set()
+    return {
+        str(item.get("id") or item.get("medicine_id"))
+        for item in container
+        if isinstance(item, dict)
+    }
+
+
+def _manual_value(value: Any, existing_ids: set[str]) -> Any:
+    """Tag a *new* doctor-entered item with explicit provenance.
+
+    Edits to an existing item keep its spoken source segments; only new items
+    get ``source: doctor_manual`` and an empty citation list.
+    """
+    if not isinstance(value, dict):
+        return value
+    item_id = str(value.get("id") or value.get("medicine_id") or "")
+    if item_id and item_id in existing_ids:
+        return value
+    return {
+        **value,
+        "source_segment_ids": value.get("source_segment_ids") or [],
+        "source": DOCTOR_MANUAL_SOURCE,
+    }
+
+
+def _card_days(duration: str | None) -> int | None:
+    match = re.search(r"\d+", duration or "")
+    return int(match.group()) if match else None
+
+
+def _sync_card_from_note(note: SoapNote, card: CareCard) -> bool:
+    """Mirror doctor-entered note facts into the card (deterministic, no LLM)."""
+    changed = False
+    by_id = {item.medicine_id: item for item in card.medicine_schedule}
+    for medicine in note.plan.medicines:
+        if medicine.id in by_id:
+            continue
+        card.medicine_schedule.append(
+            CardMedicine(
+                medicine_id=medicine.id,
+                name_local=medicine.brand,
+                days=_card_days(medicine.duration),
+                source=(
+                    DOCTOR_MANUAL_SOURCE
+                    if medicine.source == DOCTOR_MANUAL_SOURCE
+                    else None
+                ),
+            )
+        )
+        changed = True
+
+    # Spoken remedies are already translated into the card during generation.
+    # Only doctor-typed advice needs deterministic mirroring here.
+    for item in note.plan.advice:
+        if item.source != DOCTOR_MANUAL_SOURCE or not item.text:
+            continue
+        if item.category == "diet":
+            if item.text not in card.diet:
+                card.diet.append(item.text)
+                changed = True
+        elif item.category == "rest":
+            if not card.rest:
+                card.rest = item.text
+                changed = True
+        elif item.category == "hydration":
+            if not card.hydration:
+                card.hydration = item.text
+                changed = True
+        elif item.category == "red_flag":
+            if item.text not in card.red_flags:
+                card.red_flags.append(item.text)
+                changed = True
+
+    if (
+        note.plan.follow_up
+        and not card.follow_up
+        and "plan.follow_up" in note.doctor_entered
+    ):
+        card.follow_up = note.plan.follow_up
+        changed = True
+
+    if changed:
+        entered = set(card.doctor_entered)
+        entered.update(
+            f"medicine_schedule.{item.medicine_id}"
+            for item in card.medicine_schedule
+            if item.source == DOCTOR_MANUAL_SOURCE
+        )
+        card_paths = {
+            "diet": "diet",
+            "rest": "rest",
+            "hydration": "hydration",
+            "red_flag": "red_flags",
+        }
+        entered.update(
+            card_paths[item.category]
+            for item in note.plan.advice
+            if item.source == DOCTOR_MANUAL_SOURCE
+            and item.category in card_paths
+        )
+        if "plan.follow_up" in note.doctor_entered:
+            entered.add("follow_up")
+        card.doctor_entered = sorted(entered)
+    return changed
+
+
+def _latin_brand(name_local: str) -> str:
+    start, end = name_local.find("("), name_local.find(")")
+    return name_local[start + 1 : end] if start >= 0 and end > start else name_local
+
+
+def _sync_note_from_card(card: CareCard, note: SoapNote | None) -> bool:
+    """Keep the SOAP consistent when a doctor adds a medicine on the card."""
+    if note is None:
+        return False
+    changed = False
+    known = {item.id for item in note.plan.medicines}
+    for item in card.medicine_schedule:
+        if item.medicine_id in known:
+            continue
+        note.plan.medicines.append(
+            Medicine(
+                id=item.medicine_id,
+                brand=_latin_brand(item.name_local),
+                source=DOCTOR_MANUAL_SOURCE,
+                source_segment_ids=[],
+            )
+        )
+        changed = True
+    card_remedy_paths = {
+        "diet": "diet",
+        "rest": "rest",
+        "hydration": "hydration",
+        "red_flags": "red_flag",
+    }
+    for path, category in card_remedy_paths.items():
+        if path not in card.doctor_entered:
+            continue
+        values = getattr(card, path) or []
+        if isinstance(values, str):
+            values = [values]
+        for index, text in enumerate(values, start=1):
+            item_id = f"adv_manual_{path}_{index}"
+            if any(item.id == item_id for item in note.plan.advice):
+                continue
+            note.plan.advice.append(
+                AdviceItem(
+                    id=item_id,
+                    text=text,
+                    category=category,
+                    source_segment_ids=[],
+                    source=DOCTOR_MANUAL_SOURCE,
+                )
+            )
+            changed = True
+
+    if (
+        card.follow_up
+        and not note.plan.follow_up
+        and "follow_up" in card.doctor_entered
+    ):
+        note.plan.follow_up = card.follow_up
+        note.plan.follow_up_source_segment_ids = []
+        changed = True
+    if changed:
+        entered = set(note.doctor_entered)
+        entered.add("plan.medicines")
+        entered.add("plan.advice")
+        if "follow_up" in card.doctor_entered:
+            entered.add("plan.follow_up")
+        note.doctor_entered = sorted(entered)
+    return changed
 
 
 def _current_flags(session: Session, consultation_id: int) -> list[SafetyFlag]:
@@ -374,6 +565,141 @@ def patch_care_card(
     }
 
 
+@router.post(
+    "/consultations/{consultation_id}/manual-entry",
+    response_model=ManualEntryResponse,
+)
+def manual_entry(
+    consultation_id: int,
+    payload: ManualEntry,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Fill an empty field with a doctor-entered value and explicit provenance.
+
+    Approval is deliberately a separate call. Manual values are tagged
+    ``doctor_manual`` instead of being reported as unsourced extractions, and
+    note edits are mirrored into the care card deterministically.
+    """
+    consultation = session.get(ConsultationRow, consultation_id)
+    if consultation is None:
+        raise HTTPException(status_code=404, detail="Consultation not found")
+    if consultation.status == "approved":
+        raise HTTPException(status_code=409, detail="Approved consultations are read-only")
+
+    note_row = session.exec(
+        select(NoteRow).where(NoteRow.consultation_id == consultation_id)
+    ).first()
+    card_row = session.exec(
+        select(CareCardRow).where(CareCardRow.consultation_id == consultation_id)
+    ).first()
+
+    note: SoapNote | None = None
+    card: CareCard | None = None
+    synced = False
+
+    if payload.target == "note":
+        if note_row is None:
+            raise HTTPException(status_code=404, detail="Note not found")
+        before = deepcopy(note_row.soap_json)
+        value = _manual_value(payload.value, _item_ids_at_path(before, payload.field_path))
+        data = _apply_patch(before, payload.field_path, value, False)
+        try:
+            note = SoapNote.model_validate(data)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        entered = set(note.doctor_entered)
+        entered.add(payload.field_path)
+        note.doctor_entered = sorted(entered)
+        note.missing_fields = [
+            path for path in note.missing_fields if path != payload.field_path
+        ]
+        note_row.soap_json = note.model_dump(mode="json")
+        note_row.version += 1
+        note_row.updated_at = utcnow()
+        session.add(note_row)
+        log_action(
+            session,
+            consultation_id,
+            "manual_entry",
+            field_path=payload.field_path,
+            before=before,
+            after={"target": "note", "source": DOCTOR_MANUAL_SOURCE},
+        )
+        if card_row is not None:
+            before_card = deepcopy(card_row.content_json)
+            card = CareCard.model_validate(before_card)
+            if _sync_card_from_note(note, card):
+                card_row.content_json = card.model_dump(mode="json")
+                card_row.version += 1
+                session.add(card_row)
+                log_action(
+                    session,
+                    consultation_id,
+                    "care_card_synced",
+                    before=before_card,
+                    after=card_row.content_json,
+                )
+                synced = True
+    else:
+        if card_row is None:
+            raise HTTPException(status_code=404, detail="Care card not found")
+        before = deepcopy(card_row.content_json)
+        value = _manual_value(payload.value, _item_ids_at_path(before, payload.field_path))
+        data = _apply_patch(before, payload.field_path, value, False)
+        try:
+            card = CareCard.model_validate(data)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        entered = set(card.doctor_entered)
+        entered.add(payload.field_path)
+        card.doctor_entered = sorted(entered)
+        card_row.content_json = card.model_dump(mode="json")
+        card_row.version += 1  # invalidates cached TTS audio
+        session.add(card_row)
+        log_action(
+            session,
+            consultation_id,
+            "manual_entry",
+            field_path=payload.field_path,
+            before=before,
+            after={"target": "care_card", "source": DOCTOR_MANUAL_SOURCE},
+        )
+        if note_row is not None:
+            note = SoapNote.model_validate(note_row.soap_json)
+            before_note = deepcopy(note_row.soap_json)
+            if _sync_note_from_card(card, note):
+                note_row.soap_json = note.model_dump(mode="json")
+                note_row.version += 1
+                note_row.updated_at = utcnow()
+                session.add(note_row)
+                log_action(
+                    session,
+                    consultation_id,
+                    "note_synced",
+                    before=before_note,
+                    after=note_row.soap_json,
+                )
+
+    if note is None and note_row is not None:
+        note = SoapNote.model_validate(note_row.soap_json)
+    if card is None and card_row is not None:
+        card = CareCard.model_validate(card_row.content_json)
+    if note is not None:
+        _refresh_flags(session, consultation_id, note, card)
+    session.commit()
+
+    return {
+        "note": note.model_dump(mode="json") if note is not None else None,
+        "note_version": note_row.version if note_row is not None else None,
+        "care_card": card.model_dump(mode="json") if card is not None else None,
+        "care_card_version": card_row.version if card_row is not None else None,
+        "flags": [
+            f.model_dump(mode="json") for f in _current_flags(session, consultation_id)
+        ],
+        "care_card_synced": synced,
+    }
+
+
 @router.post("/flags/{flag_id}/resolve", response_model=SafetyFlag)
 def resolve_flag(
     flag_id: int,
@@ -466,24 +792,29 @@ def review(
         .where(TranscriptSegment.consultation_id == consultation_id)
         .order_by(TranscriptSegment.seq)
     ).all()
+    note = SoapNote.model_validate(note_row.soap_json) if note_row is not None else None
+    card = CareCard.model_validate(card_row.content_json) if card_row is not None else None
     return {
         "consultation": Consultation.model_validate(consultation).model_dump(mode="json"),
         "patient": Patient.model_validate(patient_row).model_dump(mode="json"),
         "note_id": note_row.id if note_row else None,
         "care_card_id": card_row.id if card_row else None,
-        "note": note_row.soap_json if note_row else None,
-        "care_card": card_row.content_json if card_row else None,
+        "note": note.model_dump(mode="json") if note is not None else None,
+        "care_card": card.model_dump(mode="json") if card is not None else None,
         "flags": [
             f.model_dump(mode="json") for f in _current_flags(session, consultation_id)
         ],
         "segments": [Segment.model_validate(s).model_dump(mode="json") for s in segments],
+        "missing_fields": [
+            item.model_dump(mode="json") for item in review_worklist(note, card)
+        ],
     }
 
 
 @router.get("/care-cards/{care_card_id}/whatsapp-text", response_model=WhatsAppText)
 def whatsapp_text(
     care_card_id: int, session: Session = Depends(get_session)
-) -> dict[str, str]:
+) -> dict[str, str | None]:
     card_row = session.get(CareCardRow, care_card_id)
     if card_row is None:
         raise HTTPException(status_code=404, detail="Care card not found")

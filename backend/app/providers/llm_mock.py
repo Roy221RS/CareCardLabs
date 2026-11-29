@@ -21,12 +21,6 @@ _FIXTURE_PATH = (
     / "extraction_hinglish_fever_penicillin.json"
 )
 
-_SCRIPT_BY_PATIENT = {
-    "Ramesh Kumar": "hinglish_fever_penicillin",
-    "Ananya Gowda": "kanglish_child_fever",
-    "Lakshmi Devi": "hinglish_duplicate_paracetamol",
-}
-
 _OTHER_SOAPS: dict[str, dict[str, Any]] = {
     "kanglish_child_fever": {
         "subjective": {
@@ -82,8 +76,28 @@ _OTHER_SOAPS: dict[str, dict[str, Any]] = {
                 }
             ],
             "lab_orders": [],
-            "follow_up": "After 3 days if fever persists",
-            "advice": ["Drink plenty of water", "Rest"],
+            "follow_up": None,
+            "follow_up_source_segment_ids": [],
+            "advice": [
+                {
+                    "id": "adv_hydration",
+                    "text": "Magu ge neeru kudisali",
+                    "category": "hydration",
+                    "source_segment_ids": [6],
+                },
+                {
+                    "id": "adv_rest",
+                    "text": "rest madli",
+                    "category": "rest",
+                    "source_segment_ids": [6],
+                },
+                {
+                    "id": "adv_red_flag",
+                    "text": "Jwara jasi iddre turtu banni",
+                    "category": "red_flag",
+                    "source_segment_ids": [6],
+                },
+            ],
         },
         "missing_fields": ["objective.findings", "plan.lab_orders"],
     },
@@ -137,8 +151,28 @@ _OTHER_SOAPS: dict[str, dict[str, Any]] = {
                 }
             ],
             "lab_orders": [],
-            "follow_up": "After 3 days if fever persists",
-            "advice": ["Drink plenty of water", "Rest"],
+            "follow_up": None,
+            "follow_up_source_segment_ids": [],
+            "advice": [
+                {
+                    "id": "adv_hydration",
+                    "text": "Paani piyo",
+                    "category": "hydration",
+                    "source_segment_ids": [6],
+                },
+                {
+                    "id": "adv_rest",
+                    "text": "rest karo",
+                    "category": "rest",
+                    "source_segment_ids": [6],
+                },
+                {
+                    "id": "adv_red_flag",
+                    "text": "Fever badh jaye toh turant aana",
+                    "category": "red_flag",
+                    "source_segment_ids": [6],
+                },
+            ],
         },
         "missing_fields": ["objective.findings", "plan.lab_orders"],
     },
@@ -156,6 +190,7 @@ _EMPTY_SOAP: dict[str, Any] = {
         "medicines": [],
         "lab_orders": [],
         "follow_up": None,
+        "follow_up_source_segment_ids": [],
         "advice": [],
     },
     "missing_fields": [
@@ -169,83 +204,88 @@ _EMPTY_SOAP: dict[str, Any] = {
 _WORDING: dict[str, dict[str, dict[str, Any]]] = {
     "hinglish_fever_penicillin": {
         "hi": {
-            "greeting": "नमस्ते, रमेश जी। आज की दवाओं की जानकारी नीचे दी गई है।",
-            "diet": ["हल्का और गरम भोजन करें", "मसालेदार भोजन से बचें"],
-            "rest": "आराम करें और थकान न करें।",
-            "hydration": "दिन में 8-10 गिलास पानी पिएँ।",
-            "red_flags": [
-                "अगर सांस लेने में कठिनाई हो तो तुरंत अस्पताल जाएँ",
-                "अगर बुखार तीन दिन से ज़्यादा रहे तो डॉक्टर से मिलें",
-            ],
-            "follow_up": "3 दिन बाद फिर से मिलें।",
+            "advice": {
+                "adv_hydration": "दिन में पर्याप्त पानी पिएँ।",
+                "adv_rest": "आराम करें और थकान न करें।",
+                "adv_red_flag": "अगर सांस लेने में कठिनाई हो तो तुरंत आएँ।",
+            },
             "instructions": {
                 "med1": "भोजन के बाद लें।",
                 "med2": "भोजन के बाद लें।",
             },
         },
         "kn": {
-            "greeting": "ನಮಸ್ಕಾರ, ರಮೇಶ್ ಅವರ ಆರೈಕೆ ಕಾರ್ಡ್",
-            "diet": ["ಸುಲಭವಾದ ಗರಂ ಆಹಾರ ಸೇವಿಸಿ", "ಮಸಾಲೆಯುಕ್ತ ಆಹಾರ ತಪ್ಪಿಸಿ"],
-            "rest": "ಸಾಕಷ್ಟು ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
-            "hydration": "ದಿನಕ್ಕೆ 8-10 ಗ್ಲಾಸ್ ನೀರು ಕುಡಿಯಿರಿ.",
-            "red_flags": ["ಉಸಿರಾಟದ ತೊಂದರೆಯಾದರೆ ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಹೋಗಿ"],
-            "follow_up": "3 ದಿನಗಳ ನಂತರ ಮತ್ತೆ ಭೇಟಿ ಮಾಡಿ.",
+            "advice": {
+                "adv_hydration": "ದಿನಕ್ಕೆ ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
+                "adv_rest": "ಸಾಕಷ್ಟು ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
+                "adv_red_flag": "ಉಸಿರಾಟದ ತೊಂದರೆಯಾದರೆ ತಕ್ಷಣ ಬನ್ನಿ.",
+            },
             "instructions": {"med1": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.", "med2": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ."},
+        },
+        "en": {
+            "advice": {
+                "adv_hydration": "Drink plenty of water.",
+                "adv_rest": "Get adequate rest.",
+                "adv_red_flag": "Come immediately if you have trouble breathing.",
+            },
+            "instructions": {"med1": "After food.", "med2": "After food."},
         },
     },
     "kanglish_child_fever": {
         "kn": {
-            "greeting": "ನಮಸ್ಕಾರ, ಅನನ್ಯಾಳ ಆರೈಕೆ ಕಾರ್ಡ್",
-            "diet": ["ಸುಲಭವಾದ ಗರಂ ಆಹಾರ ನೀಡಿ", "ಮಸಾಲೆಯುಕ್ತ ಆಹಾರ ತಪ್ಪಿಸಿ"],
-            "rest": "ಸಾಕಷ್ಟು ವಿಶ್ರಾಂತಿ ನೀಡಿ.",
-            "hydration": "ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಸಿ.",
-            "red_flags": [
-                "ಜ್ವರ ಹೆಚ್ಚಾದರೆ ಅಥವಾ ಉಸಿರಾಟದ ತೊಂದರೆಯಾದರೆ ತಕ್ಷಣ ವೈದ್ಯರನ್ನು ಭೇಟಿ ಮಾಡಿ"
-            ],
-            "follow_up": "3 ದಿನಗಳ ನಂತರ ಮತ್ತೆ ಭೇಟಿ ಮಾಡಿ.",
+            "advice": {
+                "adv_hydration": "ಮಗುವಿಗೆ ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಸಿ.",
+                "adv_rest": "ಸಾಕಷ್ಟು ವಿಶ್ರಾಂತಿ ನೀಡಿ.",
+                "adv_red_flag": "ಜ್ವರ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ ಬನ್ನಿ.",
+            },
             "instructions": {"med1": "ಊಟದ ನಂತರ ನೀಡಿ."},
         },
         "hi": {
-            "greeting": "नमस्ते, अनन्या के लिए देखभाल कार्ड",
-            "diet": ["हल्का गरम भोजन दें", "मसालेदार भोजन से बचें"],
-            "rest": "पर्याप्त आराम दें।",
-            "hydration": "खूब पानी पिलाएँ।",
-            "red_flags": ["बुखार बढ़े या सांस में तकलीफ हो तो तुरंत डॉक्टर से मिलें"],
-            "follow_up": "3 दिन बाद फिर से मिलें।",
+            "advice": {
+                "adv_hydration": "बच्चे को खूब पानी पिलाएँ।",
+                "adv_rest": "पर्याप्त आराम दें।",
+                "adv_red_flag": "बुखार बढ़े तो तुरंत आएँ।",
+            },
             "instructions": {"med1": "भोजन के बाद दें।"},
+        },
+        "en": {
+            "advice": {
+                "adv_hydration": "Give the child plenty of water.",
+                "adv_rest": "Give plenty of rest.",
+                "adv_red_flag": "Come immediately if the fever increases.",
+            },
+            "instructions": {"med1": "After food."},
         },
     },
     "hinglish_duplicate_paracetamol": {
         "hi": {
-            "greeting": "नमस्ते, लक्ष्मी जी। अपनी दवाओं की जानकारी नीचे दी गई है।",
-            "diet": ["हल्का भोजन करें", "मसालेदार भोजन से बचें"],
-            "rest": "आराम करें।",
-            "hydration": "दिन में 8-10 गिलास पानी पिएँ।",
-            "red_flags": ["बुखार बढ़ जाए तो तुरंत डॉक्टर से मिलें"],
-            "follow_up": "3 दिन बाद फिर से मिलें।",
+            "advice": {
+                "adv_hydration": "दिन में पर्याप्त पानी पिएँ।",
+                "adv_rest": "आराम करें।",
+                "adv_red_flag": "बुखार बढ़ जाए तो तुरंत आएँ।",
+            },
             "instructions": {"med1": "भोजन के बाद लें।"},
         },
         "kn": {
-            "greeting": "ನಮಸ್ಕಾರ, ಲಕ್ಷ್ಮೀ ಅವರ ಆರೈಕೆ ಕಾರ್ಡ್",
-            "diet": ["ಸುಲಭವಾದ ಆಹಾರ ಸೇವಿಸಿ"],
-            "rest": "ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
-            "hydration": "ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
-            "red_flags": ["ಜ್ವರ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ ವೈದ್ಯರನ್ನು ಭೇಟಿ ಮಾಡಿ"],
-            "follow_up": "3 ದಿನಗಳ ನಂತರ ಮತ್ತೆ ಭೇಟಿ ಮಾಡಿ.",
+            "advice": {
+                "adv_hydration": "ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
+                "adv_rest": "ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
+                "adv_red_flag": "ಜ್ವರ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ ಬನ್ನಿ.",
+            },
             "instructions": {"med1": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ."},
+        },
+        "en": {
+            "advice": {
+                "adv_hydration": "Drink plenty of water.",
+                "adv_rest": "Get adequate rest.",
+                "adv_red_flag": "Come immediately if the fever increases.",
+            },
+            "instructions": {"med1": "After food."},
         },
     },
 }
 
-_DEFAULT_WORDING: dict[str, Any] = {
-    "greeting": "Here is your care card.",
-    "diet": ["Eat light food"],
-    "rest": "Take rest.",
-    "hydration": "Drink plenty of water.",
-    "red_flags": ["Contact your doctor if you feel worse"],
-    "follow_up": "Follow up as advised by your doctor.",
-    "instructions": {},
-}
+_DEFAULT_WORDING: dict[str, Any] = {"advice": {}, "instructions": {}}
 
 
 def _normalize(value: str) -> str:
@@ -279,6 +319,8 @@ def _remap_sources(
         hint = str(node["brand"])
     elif "name" in node:
         hint = str(node["name"])
+    elif "text" in node:
+        hint = str(node["text"])
     elif node.get("provisional_diagnosis"):
         hint = str(node["provisional_diagnosis"])
     elif node.get("chief_complaint"):
@@ -294,10 +336,8 @@ def _remap_sources(
 
 
 def _infer_script_id(payload: dict[str, Any]) -> str | None:
-    patient = payload.get("patient") or {}
-    name = str(patient.get("name") or "")
-    if name in _SCRIPT_BY_PATIENT:
-        return _SCRIPT_BY_PATIENT[name]
+    # Script selection is derived only from the spoken transcript, never from
+    # a patient name or record. Demo fixtures are chosen by their content.
     text = " ".join(
         str(segment.get("clean_text") or "") for segment in payload.get("segments", [])
     ).lower()

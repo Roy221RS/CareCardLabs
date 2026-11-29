@@ -64,8 +64,28 @@
       }
     ],
     "lab_orders": [],
-    "follow_up": "After 3 days if fever persists",
-    "advice": ["Drink plenty of water", "Rest"]
+    "follow_up": null,
+    "follow_up_source_segment_ids": [],
+    "advice": [
+      {
+        "id": "adv_hydration",
+        "text": "Paani zyada piyo",
+        "category": "hydration",
+        "source_segment_ids": [7]
+      },
+      {
+        "id": "adv_rest",
+        "text": "rest karo",
+        "category": "rest",
+        "source_segment_ids": [7]
+      },
+      {
+        "id": "adv_red_flag",
+        "text": "Agar saans lene mein dikkat ho toh turant aana",
+        "category": "red_flag",
+        "source_segment_ids": [7]
+      }
+    ]
   },
   "missing_fields": ["objective.findings", "plan.lab_orders"]
 }

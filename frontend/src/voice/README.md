@@ -36,7 +36,7 @@ Rules enforced by the parser:
 
 | `type` | Payload | Example |
 |---|---|---|
-| `start_consultation` | `patientName` | "start consultation for Ramesh", "demo mode" |
+| `start_consultation` | — | "start consultation", "demo mode" |
 | `generate_notes` | — | "generate notes" |
 | `generate_card` | `language: "hi" \| "kn" \| "en"` | "generate card in Kannada", "Kannada mein card banao" |
 | `change_timing` | `medicine`, `timing` | "change Dolo to after food" |
@@ -52,7 +52,7 @@ Rules enforced by the parser:
 
 Every action also has `utterance` (the normalised spoken text). `VOICE_HINTS`
 contains a canonical spoken hint for printing under each main button.
-`PATIENT_NAMES` and `DEMO_PATIENT` come from the seeded synthetic patients.
+No patient names are hardcoded here; patient identity comes from the API.
 
 ## Tests
 

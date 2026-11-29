@@ -14,7 +14,6 @@ from app.main import app
 
 TEST_SCRIPT = {
     "id": "test_fever",
-    "patient_name": "Ramesh Kumar",
     "language": "hi",
     "segments": [
         {
@@ -44,7 +43,6 @@ TEST_SCRIPT = {
 
 TEST_SCRIPT_KN = {
     "id": "test_cough_kn",
-    "patient_name": "Ramesh Kumar",
     "language": "kn",
     "segments": [
         {
@@ -222,7 +220,15 @@ def extractor_env(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> tuple:
                 "medicines": medicines,
                 "lab_orders": [],
                 "follow_up": "After 3 days",
-                "advice": ["Drink plenty of water"],
+                "follow_up_source_segment_ids": [ids[1]],
+                "advice": [
+                    {
+                        "id": "adv1",
+                        "text": "Drink plenty of water",
+                        "category": "hydration",
+                        "source_segment_ids": [ids[1]],
+                    }
+                ],
             },
             "missing_fields": ["objective.findings", "plan.lab_orders"],
         }
@@ -399,7 +405,9 @@ def test_review_contract_and_correction_confirmation(extractor_env: tuple) -> No
 
         review = client.get(f"/api/consultations/{consultation_id}/review").json()
         assert review["consultation"]["status"] == "generated"
-        assert review["patient"]["name"] == "Ramesh Kumar"
+        assert review["patient"]["name"] == "Patient"
+        assert review["patient"]["allergies"] == []
+        assert review["patient"]["active_medicines"] == []
         assert len(review["segments"]) == 3
         assert len([s for s in review["segments"] if s["flagged"]]) == 1
         warning = next(f for f in review["flags"] if f["type"] == "correction")
@@ -464,7 +472,7 @@ def test_whatsapp_text_requires_approval_and_locks_edits(extractor_env: tuple) -
         )
         assert response.status_code == 200
         payload = response.json()
-        assert payload["phone"] == "+91 90000 00001"
+        assert payload["phone"] is None
         assert "Dolo 650" in payload["text"]
         assert "☀️" in payload["text"] and "🌤️" in payload["text"] and "🌙" in payload["text"]
         assert "⚠️" in payload["text"]
@@ -1104,3 +1112,181 @@ def test_language_gating_requires_explicit_choice(extractor_env: tuple) -> None:
             ).first()
         assert entry is not None
         assert entry.after == {"detected": "hi", "selected": "hi", "uncertain": True}
+
+
+# --- Doctor review: missing-field worklist and manual entry ------------------
+
+
+def test_review_worklist_and_manual_entry(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        generated = client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        ).json()
+
+        review = client.get(f"/api/consultations/{consultation_id}/review").json()
+        paths = {item["path"] for item in review["missing_fields"]}
+        assert "objective.vitals" in paths
+        assert "objective.findings" in paths
+        assert "diet" in paths  # care-card field
+        assert all(item["target"] in {"note", "care_card"} for item in review["missing_fields"])
+
+        entered = client.post(
+            f"/api/consultations/{consultation_id}/manual-entry",
+            json={
+                "target": "note",
+                "field_path": "objective.vitals",
+                "value": {
+                    "id": "vit_manual",
+                    "name": "Temperature",
+                    "value": "99",
+                    "unit": "°F",
+                },
+            },
+        )
+        assert entered.status_code == 200
+        payload = entered.json()
+        vital = payload["note"]["objective"]["vitals"][0]
+        assert vital["source"] == "doctor_manual"
+        assert vital["source_segment_ids"] == []
+        assert "objective.vitals" in payload["note"]["doctor_entered"]
+        assert any(
+            flag["type"] == "doctor_entered"
+            and flag["severity"] == "info"
+            and flag["related_item_id"] == "vit_manual"
+            for flag in payload["flags"]
+        )
+        assert not any(
+            flag["type"] == "unsourced" and flag["related_item_id"] == "vit_manual"
+            for flag in payload["flags"]
+        )
+        # Approval is a separate confirmation, not part of manual entry.
+        review = client.get(f"/api/consultations/{consultation_id}/review").json()
+        assert review["consultation"]["status"] == "generated"
+        _acknowledge_open_warnings(client, consultation_id)
+        assert client.post(f"/api/consultations/{consultation_id}/approve").status_code == 200
+        assert generated["note_id"] is not None
+
+
+def test_manual_entry_syncs_care_card(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        )
+
+        result = client.post(
+            f"/api/consultations/{consultation_id}/manual-entry",
+            json={
+                "target": "note",
+                "field_path": "plan.medicines",
+                "value": {
+                    "id": "med_manual",
+                    "brand": "Azithral 500",
+                    "dose": "1 tablet",
+                    "frequency": "once daily",
+                    "duration": "3 days",
+                },
+            },
+        )
+        assert result.status_code == 200
+        payload = result.json()
+        assert payload["care_card_synced"] is True
+        card_item = next(
+            item
+            for item in payload["care_card"]["medicine_schedule"]
+            if item["medicine_id"] == "med_manual"
+        )
+        assert card_item["source"] == "doctor_manual"
+        assert card_item["days"] == 3
+        assert not any(
+            flag["type"] == "care_card_mismatch" for flag in payload["flags"]
+        )
+        assert client.get(f"/api/consultations/{consultation_id}/review").json()[
+            "note"
+        ]["doctor_entered"]
+
+
+def test_manual_entry_on_card_syncs_note(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        )
+
+        result = client.post(
+            f"/api/consultations/{consultation_id}/manual-entry",
+            json={
+                "target": "care_card",
+                "field_path": "medicine_schedule",
+                "value": {
+                    "medicine_id": "med_card",
+                    "name_local": "Azithral 500",
+                    "morning": True,
+                },
+            },
+        )
+        assert result.status_code == 200
+        payload = result.json()
+        medicine = next(
+            item
+            for item in payload["note"]["plan"]["medicines"]
+            if item["id"] == "med_card"
+        )
+        assert medicine["source"] == "doctor_manual"
+        assert medicine["source_segment_ids"] == []
+        assert not any(
+            flag["type"] == "unsourced" and flag["related_item_id"] == "med_card"
+            for flag in payload["flags"]
+        )
+        assert not any(
+            flag["type"] == "care_card_mismatch" for flag in payload["flags"]
+        )
+
+
+def test_manual_remedy_syncs_to_note_with_doctor_manual_provenance(
+    extractor_env: tuple,
+) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        )
+
+        result = client.post(
+            f"/api/consultations/{consultation_id}/manual-entry",
+            json={
+                "target": "care_card",
+                "field_path": "diet",
+                "value": "Doctor-typed warm food",
+            },
+        )
+        assert result.status_code == 200
+        payload = result.json()
+        assert "Doctor-typed warm food" in payload["care_card"]["diet"]
+        assert "diet" in payload["care_card"]["doctor_entered"]
+
+        advice = next(
+            item
+            for item in payload["note"]["plan"]["advice"]
+            if item["text"] == "Doctor-typed warm food"
+        )
+        assert advice["source"] == "doctor_manual"
+        assert advice["source_segment_ids"] == []
+        assert "plan.advice" in payload["note"]["doctor_entered"]
+        assert any(
+            flag["type"] == "doctor_entered" and flag["related_item_id"] == advice["id"]
+            for flag in payload["flags"]
+        )
+
+
+def test_offline_tests_never_enable_live_tts() -> None:
+    from app.config import settings
+    from app.provider_bridge import tts_is_configured
+
+    assert settings.tts_provider == "mock"
+    assert tts_is_configured() is False

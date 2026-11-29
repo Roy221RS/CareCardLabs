@@ -17,8 +17,17 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.pipeline.cleanup import clean_text
+from app.pipeline.patient_context import PatientContext, as_patient_context
 from app.providers.base import get_llm
-from app.schemas import CardMedicine, CareCard, Patient, Segment, SoapNote
+from app.schemas import (
+    DOCTOR_MANUAL_SOURCE,
+    AdviceItem,
+    CardMedicine,
+    CareCard,
+    Patient,
+    Segment,
+    SoapNote,
+)
 
 _PROMPTS = Path(__file__).resolve().parent / "prompts"
 _SOAP_PROMPT = (_PROMPTS / "extract_soap.md").read_text(encoding="utf-8")
@@ -29,28 +38,24 @@ T = TypeVar("T")
 _CARD_WORDING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "diet": {"type": "array", "items": {"type": "string"}},
-        "rest": {"type": "string"},
-        "hydration": {"type": "string"},
-        "red_flags": {"type": "array", "items": {"type": "string"}},
-        "follow_up": {"type": "string"},
+        "advice": {
+            "type": "object",
+            "additionalProperties": {"type": "string"},
+            "description": "Local wording for sourced advice ids only.",
+        },
         "instructions": {
             "type": "object",
             "additionalProperties": {"type": "string"},
         },
     },
-    "required": [
-        "diet", "rest", "hydration", "red_flags", "follow_up", "instructions",
-    ],
+    "required": ["advice", "instructions"],
 }
 
 
 class CardWording(BaseModel):
-    diet: list[str] = []
-    rest: str | None = None
-    hydration: str | None = None
-    red_flags: list[str] = []
-    follow_up: str | None = None
+    """Rephrasing only; the model never creates remedy content."""
+
+    advice: dict[str, str] = {}
     instructions: dict[str, str] = {}
 
 
@@ -135,12 +140,20 @@ def _usable_segments(segments: list[Segment]) -> list[Segment]:
     return [segment for segment in segments if segment.doctor_fixed or not segment.flagged]
 
 
-async def generate_soap(segments: list[Segment], patient: Patient) -> SoapNote:
-    """Return a schema-valid SOAP note; unusable segments are never sent."""
+async def generate_soap(
+    segments: list[Segment], patient: Patient | PatientContext
+) -> SoapNote:
+    """Return a schema-valid SOAP note; unusable segments are never sent.
+
+    Only a consultation-scoped ``PatientContext`` reaches the model. Synthetic
+    demo-patient rows are converted to an empty context, so their name, age,
+    allergies and medicines can never leak into a live or demo report.
+    """
     usable = _usable_segments(segments)
+    context = as_patient_context(patient)
     payload: dict[str, Any] = {
         "kind": "soap",
-        "patient": patient.model_dump(mode="json"),
+        "patient_context": context.for_prompt(),
         "segments": [segment.model_dump(mode="json") for segment in usable],
     }
     return await _validated_extract(
@@ -215,6 +228,11 @@ def _greeting(language: str, display_name: str | None) -> str:
     return template.format(name=f" {name}" if name else "")
 
 
+def _is_sourced(item: AdviceItem) -> bool:
+    """Speech-derived or explicitly doctor-entered — never model-invented."""
+    return bool(item.source_segment_ids) or item.source == DOCTOR_MANUAL_SOURCE
+
+
 def _build_card(
     note: SoapNote,
     language: str,
@@ -237,21 +255,43 @@ def _build_card(
                 or _GENERIC_INSTRUCTION.get(language, _GENERIC_INSTRUCTION["en"]),
             )
         )
+
+    def advice_for(category: str) -> list[str]:
+        return [
+            wording.advice.get(item.id) or item.text
+            for item in note.plan.advice
+            if item.category == category and _is_sourced(item)
+        ]
+
+    diet = advice_for("diet")
+    rest = next(iter(advice_for("rest")), None)
+    hydration = next(iter(advice_for("hydration")), None)
+    red_flags = advice_for("red_flag")
+    follow_up = next(iter(advice_for("follow_up")), None)
+    if not follow_up and note.plan.follow_up:
+        # Legacy/explicit follow-up is only shown when it has a citation or was
+        # entered by the doctor during review.
+        if (
+            note.plan.follow_up_source_segment_ids
+            or "plan.follow_up" in note.doctor_entered
+        ):
+            follow_up = note.plan.follow_up
+
     return CareCard(
         language=language,
         greeting=_greeting(language, display_name),
         medicine_schedule=schedule,
-        diet=wording.diet,
-        rest=wording.rest,
-        hydration=wording.hydration,
-        red_flags=wording.red_flags,
-        follow_up=wording.follow_up or note.plan.follow_up,
+        diet=diet,
+        rest=rest,
+        hydration=hydration,
+        red_flags=red_flags,
+        follow_up=follow_up,
     )
 
 
 async def generate_care_card(
     note: SoapNote,
-    patient: Patient,
+    patient: Patient | PatientContext,
     language: str,
     *,
     display_name: str | None = None,
@@ -277,16 +317,12 @@ async def generate_care_card(
 def _cli(script_path: str) -> None:
     """Run extraction without the API:
     python -m app.pipeline.extractor data/demo_scripts/<script>.json
-    """
-    from app.seed import SYNTHETIC_PATIENTS
 
+    Scripts carry only spoken segments. No patient record is reconstructed,
+    so no name, allergy or medicine can be invented from a lookup table.
+    """
     data = json.loads(Path(script_path).read_text(encoding="utf-8"))
-    patient_data = next(
-        item
-        for item in SYNTHETIC_PATIENTS
-        if item["name"] == data.get("patient_name")
-    )
-    patient = Patient(id=1, is_synthetic=True, **patient_data)
+    patient = PatientContext.from_script(data)
     segments: list[Segment] = []
     for seq, item in enumerate(data.get("segments", []), start=1):
         confidence = float(item.get("confidence", 1.0))

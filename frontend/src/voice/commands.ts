@@ -26,7 +26,7 @@ interface ActionBase {
 }
 
 export type VoiceAction =
-  | (ActionBase & { type: "start_consultation"; patientName: string })
+  | (ActionBase & { type: "start_consultation" })
   | (ActionBase & { type: "generate_notes" })
   | (ActionBase & { type: "generate_card"; language: Language })
   | (ActionBase & { type: "change_timing"; medicine: string; timing: FoodTiming })
@@ -46,26 +46,7 @@ export type VoiceAction =
   | (ActionBase & { type: "share_whatsapp" })
   | (ActionBase & { type: "export_pdf" });
 
-/** Canonical patient names from `backend/app/seed.py` (synthetic demo data). */
-export const PATIENT_NAMES = [
-  "Ramesh Kumar",
-  "Ananya Gowda",
-  "Lakshmi Devi",
-  "Arjun Rao",
-] as const;
-
-export const DEMO_PATIENT = PATIENT_NAMES[0];
-
-const PATIENT_ALIASES: Record<string, string> = {
-  "ramesh kumar": "Ramesh Kumar",
-  ramesh: "Ramesh Kumar",
-  "ananya gowda": "Ananya Gowda",
-  ananya: "Ananya Gowda",
-  "lakshmi devi": "Lakshmi Devi",
-  lakshmi: "Lakshmi Devi",
-  "arjun rao": "Arjun Rao",
-  arjun: "Arjun Rao",
-};
+/** Patient identity comes from the API; this parser never hardcodes names. */
 
 const WORD_NUMBERS: Record<string, number> = {
   one: 1,
@@ -81,15 +62,6 @@ const normalize = (input: string): string =>
   (input || "").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
 
 const lower = (input: string): string => input.toLocaleLowerCase();
-
-function findPatient(text: string): string | null {
-  const haystack = lower(text);
-  const aliases = Object.keys(PATIENT_ALIASES).sort((a, b) => b.length - a.length);
-  for (const alias of aliases) {
-    if (haystack.includes(alias)) return PATIENT_ALIASES[alias];
-  }
-  return null;
-}
 
 function detectLanguage(text: string): Language | null {
   if (/\b(kannada|kn)\b/i.test(text) || /ಕನ್ನಡ/.test(text)) return "kn";
@@ -155,16 +127,14 @@ function parseDuration(text: string): string | null {
 type Rule = (text: string, utterance: string) => VoiceAction | null;
 
 const RULES: Rule[] = [
-  // "demo mode" / "start consultation for Ramesh" / "Ramesh ke liye consultation shuru karo"
+  // "demo mode" / "start consultation" / "consultation shuru karo"
   (text, utterance) => {
     const isStart =
       /\bdemo\s*mode\b/i.test(text) ||
       /\bstart\s+(?:the\s+)?(?:consultation|session)\b/i.test(text) ||
       /\b(?:consultation|session)\s+(?:for|shuru|start)\b/i.test(text) ||
       /ke\s+liye\s+consultation/i.test(text);
-    if (!isStart) return null;
-    const patientName = findPatient(text) ?? (/\bdemo\s*mode\b/i.test(text) ? DEMO_PATIENT : null);
-    return patientName ? { type: "start_consultation", patientName, utterance } : null;
+    return isStart ? { type: "start_consultation", utterance } : null;
   },
 
   // "play card" / "card bajao" — before generation so "play card in Kannada"
@@ -316,7 +286,7 @@ export function parseCommand(
 export function describeAction(action: VoiceAction): string {
   switch (action.type) {
     case "start_consultation":
-      return `Start consultation for ${action.patientName}? (consent still required)`;
+      return "Start consultation? (consent still required)";
     case "generate_notes":
       return "Generate SOAP notes?";
     case "generate_card":
@@ -352,7 +322,7 @@ export function describeAction(action: VoiceAction): string {
 
 /** Canonical spoken hints to print under Member A's main buttons. */
 export const VOICE_HINTS: Record<VoiceAction["type"], string> = {
-  start_consultation: "🎙 'start consultation for Ramesh' or 'demo mode'",
+  start_consultation: "🎙 'start consultation' or 'demo mode'",
   generate_notes: "🎙 'generate notes'",
   generate_card: "🎙 'generate card in Kannada'",
   change_timing: "🎙 'change Dolo to after food'",

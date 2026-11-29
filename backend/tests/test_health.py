@@ -10,12 +10,16 @@ def test_health() -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_patients_are_seeded_and_served() -> None:
+def test_only_neutral_patient_is_seeded() -> None:
     with TestClient(app) as client:
         patients = client.get("/api/patients")
         assert patients.status_code == 200
-        assert len(patients.json()) == 4
-        ramesh = next(p for p in patients.json() if p["name"] == "Ramesh Kumar")
-        assert ramesh["allergies"] == ["penicillin"]
-        assert client.get(f"/api/patients/{ramesh['id']}").status_code == 200
+        assert len(patients.json()) == 1
+        patient = patients.json()[0]
+        assert patient["name"] == "Patient"
+        assert patient["allergies"] == []
+        assert patient["active_medicines"] == []
+        assert patient["age_years"] is None
+        assert patient["weight_kg"] is None
+        assert client.get(f"/api/patients/{patient['id']}").status_code == 200
         assert client.get("/api/patients/999").status_code == 404

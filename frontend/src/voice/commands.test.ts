@@ -3,7 +3,6 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  DEMO_PATIENT,
   describeAction,
   parseCommand,
   VOICE_HINTS,
@@ -22,7 +21,7 @@ describe("parseCommand — section 7 commands", () => {
     ["Augmentin hata do", "remove_medicine"],
     ["play card", "play_card"],
     ["approve", "open_approval"],
-    ["start consultation for Ramesh", "start_consultation"],
+    ["start consultation", "start_consultation"],
     ["demo mode", "start_consultation"],
     ["generate notes", "generate_notes"],
     ["next issue", "acknowledge"],
@@ -52,11 +51,14 @@ describe("parseCommand — section 7 commands", () => {
     expect(action).toMatchObject({ duration: "14 days", frequency: "twice daily" });
   });
 
-  it("resolves patient aliases to canonical seeded names", () => {
-    expect(parseCommand("start consultation for Ananya")).toMatchObject({
-      patientName: "Ananya Gowda",
+  it("never attaches a patient name to consultation commands", () => {
+    expect(parseCommand("start consultation for a patient")).toMatchObject({
+      type: "start_consultation",
     });
-    expect(parseCommand("demo mode")).toMatchObject({ patientName: DEMO_PATIENT });
+    expect(parseCommand("demo mode")).toEqual({
+      type: "start_consultation",
+      utterance: "demo mode",
+    });
   });
 
   it("keeps the original utterance on the action", () => {
@@ -111,6 +113,9 @@ describe("parseCommand — safety rules", () => {
 
 describe("Member A integration helpers", () => {
   it("describes actions for the confirmation chip", () => {
+    expect(describeAction(parseCommand("start consultation")!)).toBe(
+      "Start consultation? (consent still required)"
+    );
     expect(describeAction(parseCommand("change Dolo to after food")!)).toBe(
       "Change Dolo timing → after food?"
     );

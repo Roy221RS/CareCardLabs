@@ -1,5 +1,7 @@
 from app.pipeline.sourcing import verify_sources
 from app.schemas import (
+    DOCTOR_MANUAL_SOURCE,
+    AdviceItem,
     Assessment,
     Medicine,
     Objective,
@@ -73,3 +75,31 @@ def test_supported_medicine_and_vital_are_clean() -> None:
         segments,
     )
     assert result == []
+
+
+def test_unsourced_advice_is_flagged_but_manual_advice_is_informational() -> None:
+    source = SoapNote(
+        subjective=Subjective(),
+        objective=Objective(),
+        assessment=Assessment(),
+        plan=Plan(
+            advice=[
+                AdviceItem(
+                    id="adv1", text="Drink water", source_segment_ids=[1]
+                ),
+                AdviceItem(id="adv2", text="Invented remedy"),
+                AdviceItem(
+                    id="adv3",
+                    text="Doctor-typed remedy",
+                    source=DOCTOR_MANUAL_SOURCE,
+                ),
+            ]
+        ),
+    )
+    flags = verify_sources(source, [segment(1, "Paani piyo")])
+
+    assert [flag.type for flag in flags] == ["unsourced", "doctor_entered"]
+    assert flags[0].severity == "block"
+    assert flags[0].related_item_id == "adv2"
+    assert flags[1].severity == "info"
+    assert flags[1].related_item_id == "adv3"
