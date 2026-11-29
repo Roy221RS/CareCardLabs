@@ -1,0 +1,49 @@
+{
+  "id": "hinglish_duplicate_paracetamol",
+  "display_name": "लक्ष्मी",
+  "language": "hi",
+  "segments": [
+    {
+      "speaker": "patient",
+      "text": "Mujhe sar dard aur fever hai, do din se.",
+      "language": "mixed",
+      "confidence": 0.92,
+      "delay_ms": 1500
+    },
+    {
+      "speaker": "doctor",
+      "text": "Viral fever? Temperature kitna? Sar dard kitne din se?",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "99 tha.",
+      "language": "mixed",
+      "confidence": 0.93,
+      "delay_ms": 1300
+    },
+    {
+      "speaker": "doctor",
+      "text": "Dolo 650, one tablet thrice daily after food for three days.",
+      "language": "en",
+      "confidence": 0.94,
+      "delay_ms": 1900
+    },
+    {
+      "speaker": "patient",
+      "text": "Accha, theek hai.",
+      "language": "mixed",
+      "confidence": 0.6,
+      "delay_ms": 1200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Paani piyo, rest karo. Fever badh jaye toh turant aana.",
+      "language": "hi",
+      "confidence": 0.9,
+      "delay_ms": 1800
+    }
+  ]
+}

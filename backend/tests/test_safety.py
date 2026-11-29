@@ -19,15 +19,27 @@ from app.schemas import (
     SoapNote,
     Subjective,
 )
-from app.seed import SYNTHETIC_PATIENTS
 
 DRUGS = list(get_drugs())
 NO_SEGMENTS: list[Segment] = []
 
 
-def patient(name: str) -> Patient:
-    data = next(item for item in SYNTHETIC_PATIENTS if item["name"] == name)
-    return Patient.model_validate({**data, "id": 1, "is_synthetic": True})
+def patient(**overrides) -> Patient:
+    """Test-only patient values; the app seed has no clinical facts."""
+    values: dict = {
+        "id": 1,
+        "name": "Patient",
+        "age_years": None,
+        "weight_kg": None,
+        "sex": None,
+        "phone": None,
+        "preferred_language": "en",
+        "allergies": [],
+        "active_medicines": [],
+        "is_synthetic": True,
+    }
+    values.update(overrides)
+    return Patient.model_validate(values)
 
 
 def note(*medicines: Medicine) -> SoapNote:
@@ -68,30 +80,30 @@ def test_allergy_flag_for_penicillin_patient() -> None:
     item = medicine(
         "Augmentin 625", strength="625 mg", dose="1 tablet", frequency="twice daily"
     )
-    flags = allergy_check(note(item), patient("Ramesh Kumar"), NO_SEGMENTS, DRUGS)
+    flags = allergy_check(note(item), patient(allergies=["penicillin"]), NO_SEGMENTS, DRUGS)
     assert any(f.type == "allergy" and f.severity == "block" for f in flags)
 
 
 def test_duplicate_salt_flag_against_active_medicine() -> None:
     item = medicine("Dolo 650", strength="650 mg", dose="1 tablet")
-    flags = duplicate_salt_check(note(item), patient("Lakshmi Devi"), NO_SEGMENTS, DRUGS)
+    flags = duplicate_salt_check(note(item), patient(active_medicines=["Crocin"]), NO_SEGMENTS, DRUGS)
     assert any(f.type == "duplicate_salt" and f.severity == "block" for f in flags)
 
 
 def test_paediatric_dose_flag_for_adult_tablet() -> None:
     item = medicine("Dolo 650", strength="650 mg", dose="1 tablet")
-    flags = paediatric_dose_check(note(item), patient("Ananya Gowda"), NO_SEGMENTS, DRUGS)
+    flags = paediatric_dose_check(note(item), patient(age_years=6, weight_kg=20.0), NO_SEGMENTS, DRUGS)
     assert any(f.type == "paediatric_dose" and f.severity == "block" for f in flags)
 
 
 def test_no_paediatric_flag_for_weight_based_suspension() -> None:
     item = medicine("Calpol 250 Suspension", dose="5 ml")
-    flags = paediatric_dose_check(note(item), patient("Ananya Gowda"), NO_SEGMENTS, DRUGS)
+    flags = paediatric_dose_check(note(item), patient(age_years=6, weight_kg=20.0), NO_SEGMENTS, DRUGS)
     assert flags == []
 
 
 def test_unmatched_drug_name_is_flagged() -> None:
-    flags = unclear_drug_check(note(medicine("Mystery 999")), patient("Arjun Rao"), NO_SEGMENTS, DRUGS)
+    flags = unclear_drug_check(note(medicine("Mystery 999")), patient(), NO_SEGMENTS, DRUGS)
     assert any(f.type == "unclear_drug" and f.severity == "block" for f in flags)
 
 
@@ -107,7 +119,7 @@ def test_care_card_day_mismatch_is_flagged() -> None:
     )
     flags = run_checks(
         note(item),
-        patient("Arjun Rao"),
+        patient(),
         [segment(1, "Dolo 650 after food", 0.95)],
         DRUGS,
         card,
@@ -118,7 +130,7 @@ def test_care_card_day_mismatch_is_flagged() -> None:
 def test_low_confidence_citation_is_flagged() -> None:
     item = medicine("Dolo 650", strength="650 mg", dose="1 tablet")
     flags = low_confidence_check(
-        note(item), patient("Arjun Rao"), [segment(1, "Dolo 650", 0.62)], DRUGS
+        note(item), patient(), [segment(1, "Dolo 650", 0.62)], DRUGS
     )
     assert any(f.type == "low_confidence" and f.severity == "block" for f in flags)
 
@@ -126,6 +138,6 @@ def test_low_confidence_citation_is_flagged() -> None:
 def test_missing_core_fields_are_warnings() -> None:
     item = Medicine(id="med1", brand="Dolo 650", source_segment_ids=[1])
     flags = run_checks(
-        note(item), patient("Arjun Rao"), [segment(1, "Dolo 650", 0.95)], DRUGS
+        note(item), patient(), [segment(1, "Dolo 650", 0.95)], DRUGS
     )
     assert any(f.type == "missing_core" and f.severity == "warn" for f in flags)

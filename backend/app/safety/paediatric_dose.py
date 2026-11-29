@@ -14,7 +14,14 @@ def check(
     segments: list[Segment],
     drugs: list[dict[str, Any]],
 ) -> list[SafetyFlagCreate]:
-    if patient.age_years >= 12 or not patient.weight_kg:
+    # Unknown age/weight is "Not stated", not adult or paediatric. Never
+    # invent a dose range from missing patient data.
+    if (
+        patient.age_years is None
+        or patient.weight_kg is None
+        or patient.age_years >= 12
+        or patient.weight_kg <= 0
+    ):
         return []
 
     flags: list[SafetyFlagCreate] = []

@@ -87,7 +87,10 @@ def give_consent(
 
 @router.post("/consultations/{consultation_id}/end", response_model=ConsultationRead)
 def end_consultation(
-    consultation_id: int, session: Session = Depends(get_session)
+    consultation_id: int,
+    diarize: bool = False,
+    doctor_speaker: str | None = None,
+    session: Session = Depends(get_session),
 ) -> ConsultationRow:
     consultation = session.get(ConsultationRow, consultation_id)
     if consultation is None:
@@ -99,6 +102,14 @@ def end_consultation(
     session.add(consultation)
     session.commit()
     session.refresh(consultation)
+
+    # Member C: opt-in full-file diarization relabels live STT segments.
+    from app.pipeline.stt_diarization import apply_diarized_roles, diarization_requested
+
+    if diarization_requested(diarize):
+        apply_diarized_roles(
+            session, consultation_id, diarize=True, doctor_speaker=doctor_speaker
+        )
     return consultation
 
 
@@ -127,9 +138,14 @@ async def upload_audio_chunk(
         raise HTTPException(status_code=503, detail=_NO_STT) from exc
 
     content_type = mime or audio.content_type or "audio/webm"
+    audio_bytes = await audio.read()
+    # Member C: keep the raw bytes for post-consultation batch diarization.
+    from app.pipeline.stt_audio_store import store_audio_chunk_bytes
+
+    store_audio_chunk_bytes(consultation_id, seq, audio_bytes, content_type)
     try:
         raw = await provider.transcribe_chunk(
-            await audio.read(), content_type, consultation.detected_language
+            audio_bytes, content_type, consultation.detected_language
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Speech provider failed: {exc}") from exc

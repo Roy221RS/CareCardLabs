@@ -17,10 +17,12 @@ def utcnow() -> datetime:
 class Patient(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(index=True)
-    age_years: int
-    weight_kg: float
-    sex: str
-    phone: str  # E.164, fictional
+    # Clinical facts are only present when a real record supplies them. The
+    # demo placeholder leaves every one null/empty ("Not stated").
+    age_years: int | None = None
+    weight_kg: float | None = None
+    sex: str | None = None
+    phone: str | None = None
     preferred_language: str = "en"
     allergies: list[str] = Field(
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
