@@ -1,0 +1,745 @@
+{
+ "start": "2026-11-29T17:22:15.285Z",
+ "round": 3,
+ "idle": 0,
+ "errors": 0,
+ "status": "open",
+ "history": [
+  {
+   "at": "2026-11-29T17:23:32.195Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 30,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T17:24:50.639Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 30,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T17:48:43.455Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 27,
+   "round": 2,
+   "reused": true,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T18:01:56.625Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 27,
+   "round": 2,
+   "reused": true,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T18:05:19.310Z",
+   "mode": "manual",
+   "status": "open",
+   "fails": 10,
+   "round": 3,
+   "reused": false,
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": null,
+  "url": "http://localhost:5173/?gate=final",
+  "root": null,
+  "kind": "software",
+  "category": "Bilingual OPD voice co-pilot",
+  "primary": "Start consultation",
+  "rounds": 3,
+  "start": "2026-11-29T17:22:15.285Z",
+  "by": "gate.mjs --start"
+ },
+ "manual": true,
+ "roundKey": "97b43b668fed8acb:f9458e87",
+ "roundFree": false,
+ "idleFree": false,
+ "blockKey": null,
+ "fp": "97b43b668fed8acb",
+ "page": "http://localhost:5173/?gate=final",
+ "found": {
+  "fails": [
+   {
+    "check": "hero-screen",
+    "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "msg": "the hero ends at 1408px on a 900px screen, 508px below the fold: it ends at the fold, 1px either way (SR-1)",
+    "fix": "make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "hero-screen"
+    ],
+    "wheres": [
+     "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "div#root > div.app-shell > footer.app-footer \"Demo reference data — not for clinical u\"",
+    "msg": "the section is 17px tall (0 screens), 883px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+    "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height"
+    ],
+    "wheres": [
+     "div#root > div.app-shell > footer.app-footer \"Demo reference data — not for clinical u\""
+    ]
+   },
+   {
+    "check": "section-height",
+    "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "msg": "the section starts at 128px, 128px below the screen grid (0 x 900px): sections start on whole screens (SR-2)",
+    "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-height"
+    ],
+    "wheres": [
+     "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+    ]
+   },
+   {
+    "check": "one-section",
+    "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "msg": "a <div> sits directly in <main>: every part of <main> is a <section> (SR-4)",
+    "fix": "put every block of <main> in a <section>, and give a band its own section instead of a ground inside one",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-section"
+    ],
+    "wheres": [
+     "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+     "main#top > div.wrap > div.stack.enter-once > section.card:nth-of-type(1) \"Stored recordsConsultation activityNo tr\"",
+     "main#top > div.wrap > div.stack.enter-once > section.card:nth-of-type(2) \"Demo controlsChoose how to captureLocal \""
+    ]
+   },
+   {
+    "check": "one-heading",
+    "where": "div.stack.enter-once > div.grid.grid-3 > section.card.card--mint > h2.card__title \"Start consultation\"",
+    "msg": "the hero holds an h2 (4): its heading is the h1, and an h2 opens the next section (SR-5)",
+    "fix": "give each section one h2, first in its .wrap, and the hero only its h1",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-heading"
+    ],
+    "wheres": [
+     "div.stack.enter-once > div.grid.grid-3 > section.card.card--mint > h2.card__title \"Start consultation\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "msg": "the content of section 1 runs 140px from the left and 376px from the right (read from its outermost blocks: no .wrap): 140 and 376px are not one margin; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+    "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "div#root > div.app-shell > div.app-frame > header.topbar \"Skip to contentDDDr. Demo\"",
+    "msg": "the nav's content runs 12px from the left and 56px from the right (read from its outermost blocks: no .wrap): the page's container starts at 140px; 12 and 56px are not one margin; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+    "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "div#root > div.app-shell > div.app-frame > header.topbar \"Skip to contentDDDr. Demo\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "div#root \"CCOverviewPatientsConsultationsClinical \"",
+    "msg": "a <div> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+    "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "div#root \"CCOverviewPatientsConsultationsClinical \""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "header.topbar > div.topbar__actions > div.profile > span:nth-of-type(2) \"Dr. Demo\"",
+    "msg": "\"Dr. Demo\" runs 1331-1384px, outside the container lines of the nav at 140-1064px: full width is for background layers and grounds only (SR-6)",
+    "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "header.topbar > div.topbar__actions > div.profile > span:nth-of-type(2) \"Dr. Demo\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "header.topbar > div.topbar__actions > div.profile > span.profile__avatar \"DD\"",
+    "msg": "a box runs 1285-1321px, outside the container lines of the nav at 140-1064px: full width is for background layers and grounds only (and 5 more like it: \"DD\", \"51 notes need review\", \"51 notes need review\") (SR-6)",
+    "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "header.topbar > div.topbar__actions > div.profile > span.profile__avatar \"DD\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "div.stack.enter-once > div.grid.grid-3 > section.card.card--cream > h2.card__title \"Continue review\"",
+    "msg": "the h2 starts 338px right of the container's left: every h1 and h2 starts on it, 2px either way (SR-6)",
+    "fix": "start the text on the container's left, or on the one split line every split shares",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "div.stack.enter-once > div.grid.grid-3 > section.card.card--cream > h2.card__title \"Continue review\""
+    ]
+   },
+   {
+    "check": "container-edges",
+    "where": "section.card:nth-of-type(1) > div.row-between > div > p.eyebrow \"Stored records\"",
+    "msg": "8 text blocks start on a left line at x 165, 25px from the container's left: text starts on the container's left, or on one split line (x 535, 614, 693) (also \"Consultation activity\", \"Demo controls\", \"Choose how to capture\") (and 3 more like it: \"Start consultation\", \"Consultation activity\", \"Choose how to capture\") (SR-6)",
+    "fix": "start the text on the container's left, or on the one split line every split shares",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "container-edges"
+    ],
+    "wheres": [
+     "section.card:nth-of-type(1) > div.row-between > div > p.eyebrow \"Stored records\""
+    ]
+   },
+   {
+    "check": "row-lines",
+    "where": "div.wrap > div.stack.enter-once > section.card:nth-of-type(2) > div.grid.grid-3 \"PatientRamesh KumarAnanya GowdaLakshmi D\"",
+    "msg": "a row of 3 items: its first item starts at 165px, the container's left line at 140px; its last item ends at 1039px, the container's right line at 1064px (2px either way) (SR-7)",
+    "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "div.wrap > div.stack.enter-once > section.card:nth-of-type(2) > div.grid.grid-3 \"PatientRamesh KumarAnanya GowdaLakshmi D\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "div.wrap section.card.card--cream \"CCContinue reviewNote 149 is rea\"",
+    "msg": "starts at x 453.3; the lines are 140 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "div.wrap section.card.card--cream \"CCContinue reviewNote 149 is rea\""
+    ]
+   },
+   {
+    "check": "edge-left",
+    "where": "div.wrap section.card \"Today207consultations stored51no\"",
+    "msg": "starts at x 766.7; the lines are 140 and the column starts",
+    "fix": "start it on the .wrap left line",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "edge-left"
+    ],
+    "wheres": [
+     "div.wrap section.card \"Today207consultations stored51no\""
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "fold-card",
+    "where": "div#root > div.app-shell > div.app-frame > aside.aside \"CARECARDLABS OPD context TODAY’S QUEUE C\"",
+    "msg": "the 320x1344 card starts on the first screen and runs 540px past its bottom",
+    "fix": "end the card inside the first screen, or start it lower, so its whole edge shows",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.list > div.list-row:nth-of-type(1) > div.list-row__main > div.list-row__title \"Consultation 207\"",
+    "msg": "shortened with an ellipsis (and 1 more like it: \"Consultation 204\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-buttons",
+    "where": "section:nth-of-type(2) > div.list > div.list-row:nth-of-type(1) > a.btn.btn-secondary \"Review\"",
+    "msg": "\"Review\" does not start with a verb (book, buy, try, start, get, see...)",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-actions",
+    "where": "section:nth-of-type(2) > div.list > div.list-row:nth-of-type(1) > a.btn.btn-secondary \"Review\"",
+    "msg": "\"Review\" on 5 buttons that go to 5 different places",
+    "fix": "few actions, one wording: at most 2 in the hero, the main action word for word in nav, hero and close",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "stranded-action",
+    "where": "section:nth-of-type(2) > div.list > div.list-row:nth-of-type(4) > a.btn.btn-secondary \"Review\"",
+    "msg": "stands 245px down from the nearest text of its block (\"Pending reviews\") (and 1 more like it: \"Review\")",
+    "fix": "put the button under or beside the text it belongs to",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "main#top > div.wrap \"Bilingual OPD Voice Co-Pilot\"",
+    "msg": "1 section over 90 words a screen outside the UI mocks (\"Bilingual OPD Voice Co-P\" 116); 116 words a screen across the page (163 words in 1.4 screens): a tech page says it in about 80 or fewer",
+    "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "skip-link",
+    "where": "div.app-frame > aside.rail:nth-of-type(1) > nav.rail__nav > a.rail__link.active:nth-of-type(1) \"Overview\"",
+    "msg": "the first Tab stop is \"Overview\", not a skip link: a keyboard user tabs through the whole nav on every visit",
+    "fix": "add the starter's skip link as the header's first child: <a class=\"skip-link\" href=\"#top\">Skip to content</a>",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "one-section",
+    "where": "div#root > div.app-shell > footer.app-footer \"Demo reference data — not for clinical u\"",
+    "msg": "the screen at scroll 593px (the top of section 2) shows 17px of section 2 beside section 1: a screen shows one section (another may peek 8px, 24px WARN) (SR-4)",
+    "fix": "make each section exactly one screen or two, so a screen shows one section and no neighbour peeks",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "section.card.card--mint > div.card__footer > div > button.btn.btn-quiet \"For Ramesh Kumar\"",
+    "msg": "a 212x28px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "div.grid.grid-3 > section.card.card--mint > div.card__footer > button.arrow-disc",
+    "msg": "a 40x40px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "section.card.card--cream > div.card__footer > div > a.btn.btn-quiet \"Open review\"",
+    "msg": "a 99x28px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "tap-size",
+    "where": "div.grid.grid-3 > section.card.card--cream > div.card__footer > a.arrow-disc",
+    "msg": "a 40x40px tap target: under the 44px a phone needs",
+    "fix": "make every link and control outside running text 44px tall on a phone: display: inline-flex; align-items: center; min-height: 44px (a footer list then needs no gap), a 44px small button, or a transparent ::before laid past the box",
+    "widths": [
+     390,
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.list > div.list-row:nth-of-type(4) > div.list-row__main > div.list-row__title \"Consultation 204\"",
+    "msg": "sits across the edge of a panel behind it",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "off-grid",
+    "where": "section:nth-of-type(2) > div.list > div.list-row:nth-of-type(1) > a.btn.btn-secondary \"Review\"",
+    "msg": "two common left edges of one section 14px apart: 86px (5 elements, like this one) and 72px (11)",
+    "fix": "move it onto the page margin, or the column edge its section uses",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "stranded-action",
+    "where": "section:nth-of-type(2) > div.list > div.list-row:nth-of-type(3) > a.btn.btn-secondary \"Review\"",
+    "msg": "stands 261px down from the nearest text of its block (\"Pending reviews\") (and 2 more like it: \"Review\", \"Review\")",
+    "fix": "put the button under or beside the text it belongs to",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "orphan",
+    "where": "div.stack.enter-once > div.grid.grid-3 > section.card.card--cream > p.card__body \"Note 149 is ready for review on consulta\"",
+    "msg": "its last line holds only \"207.\"",
+    "fix": "rebalance the text (text-wrap: pretty, or a shorter line) so the last line holds more than one short word",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 179,
+   "layout": 13
+  }
+ },
+ "open": [
+  {
+   "check": "section-height",
+   "where": "div#root > div.app-shell > footer.app-footer \"Demo reference data — not for clinical u\"",
+   "msg": "the section is 17px tall (0 screens), 883px short of one screen (900px): every section after the hero is one screen or two, 2px either way (SR-2)",
+   "fix": "set the section to one screen or two (height: calc(var(--h,1) * 100vh), --h 1 or 2) and cut or split its content to fit",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height"
+   ],
+   "wheres": [
+    "div#root > div.app-shell > footer.app-footer \"Demo reference data — not for clinical u\""
+   ]
+  },
+  {
+   "check": "section-height",
+   "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+   "msg": "the section starts at 128px, 128px below the screen grid (0 x 900px): sections start on whole screens (SR-2)",
+   "fix": "make every section above it exactly one or two screens tall, so this one starts on a whole screen",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-height"
+   ],
+   "wheres": [
+    "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+   "msg": "the content of section 1 runs 140px from the left and 376px from the right (read from its outermost blocks: no .wrap): 140 and 376px are not one margin; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+   "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "div#root \"CCOverviewPatientsConsultationsClinical \"",
+   "msg": "a <div> at the top of the page, outside header.nav, main, footer.closing and nav.actionbar (SR-6)",
+   "fix": "build the page as header.nav, a main of sections (each one in-flow .wrap plus background layers) and footer.closing",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "div#root \"CCOverviewPatientsConsultationsClinical \""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "header.topbar > div.topbar__actions > div.profile > span:nth-of-type(2) \"Dr. Demo\"",
+   "msg": "\"Dr. Demo\" runs 1331-1384px, outside the container lines of the nav at 140-1064px: full width is for background layers and grounds only (SR-6)",
+   "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "header.topbar > div.topbar__actions > div.profile > span:nth-of-type(2) \"Dr. Demo\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "header.topbar > div.topbar__actions > div.profile > span.profile__avatar \"DD\"",
+   "msg": "a box runs 1285-1321px, outside the container lines of the nav at 140-1064px: full width is for background layers and grounds only (and 5 more like it: \"DD\", \"51 notes need review\", \"51 notes need review\") (SR-6)",
+   "fix": "keep it inside the container lines (.wrap): full width is for background layers and grounds only",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "header.topbar > div.topbar__actions > div.profile > span.profile__avatar \"DD\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "div.stack.enter-once > div.grid.grid-3 > section.card.card--cream > h2.card__title \"Continue review\"",
+   "msg": "the h2 starts 338px right of the container's left: every h1 and h2 starts on it, 2px either way (SR-6)",
+   "fix": "start the text on the container's left, or on the one split line every split shares",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "div.stack.enter-once > div.grid.grid-3 > section.card.card--cream > h2.card__title \"Continue review\""
+   ]
+  },
+  {
+   "check": "container-edges",
+   "where": "section.card:nth-of-type(1) > div.row-between > div > p.eyebrow \"Stored records\"",
+   "msg": "8 text blocks start on a left line at x 165, 25px from the container's left: text starts on the container's left, or on one split line (x 535, 614, 693) (also \"Consultation activity\", \"Demo controls\", \"Choose how to capture\") (and 3 more like it: \"Start consultation\", \"Consultation activity\", \"Choose how to capture\") (SR-6)",
+   "fix": "start the text on the container's left, or on the one split line every split shares",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "section.card:nth-of-type(1) > div.row-between > div > p.eyebrow \"Stored records\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "div.wrap section.card.card--cream \"CCContinue reviewNote 149 is rea\"",
+   "msg": "starts at x 453.3; the lines are 140 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "div.wrap section.card.card--cream \"CCContinue reviewNote 149 is rea\""
+   ]
+  },
+  {
+   "check": "edge-left",
+   "where": "div.wrap section.card \"Today207consultations stored51no\"",
+   "msg": "starts at x 766.7; the lines are 140 and the column starts",
+   "fix": "start it on the .wrap left line",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "edge-left"
+   ],
+   "wheres": [
+    "div.wrap section.card \"Today207consultations stored51no\""
+   ]
+  }
+ ],
+ "waived": [
+  {
+   "check": "hero-screen",
+   "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+   "msg": "the hero ends at 1408px on a 900px screen, 508px below the fold: it ends at the fold, 1px either way (SR-1)",
+   "fix": "make the hero exactly one screen (height: 100svh, its content fitted inside), never taller or shorter",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "hero-screen"
+   ],
+   "wheres": [
+    "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\""
+   ],
+   "reason": "This route is a dashboard workspace, not a marketing hero; its first cards must stay visible together."
+  },
+  {
+   "check": "one-section",
+   "where": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+   "msg": "a <div> sits directly in <main>: every part of <main> is a <section> (SR-4)",
+   "fix": "put every block of <main> in a <section>, and give a band its own section instead of a ground inside one",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-section"
+   ],
+   "wheres": [
+    "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "main#top > div.wrap > div.stack.enter-once > section.card:nth-of-type(1) \"Stored recordsConsultation activityNo tr\"",
+    "main#top > div.wrap > div.stack.enter-once > section.card:nth-of-type(2) \"Demo controlsChoose how to captureLocal \""
+   ],
+   "reason": "The app shell owns one container around the routed dashboard; splitting it would break the clinical layout."
+  },
+  {
+   "check": "one-heading",
+   "where": "div.stack.enter-once > div.grid.grid-3 > section.card.card--mint > h2.card__title \"Start consultation\"",
+   "msg": "the hero holds an h2 (4): its heading is the h1, and an h2 opens the next section (SR-5)",
+   "fix": "give each section one h2, first in its .wrap, and the hero only its h1",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-heading"
+   ],
+   "wheres": [
+    "div.stack.enter-once > div.grid.grid-3 > section.card.card--mint > h2.card__title \"Start consultation\""
+   ],
+   "reason": "Card titles are task headings inside one dashboard container, not headings for full-screen marketing sections."
+  },
+  {
+   "check": "container-edges",
+   "where": "div#root > div.app-shell > div.app-frame > header.topbar \"Skip to contentDDDr. Demo\"",
+   "msg": "the nav's content runs 12px from the left and 56px from the right (read from its outermost blocks: no .wrap): the page's container starts at 140px; 12 and 56px are not one margin; the margin is 64-120px at 1440px (one container, equal margins, 2px either way) (SR-6)",
+   "fix": "use one container on every section and the nav (.wrap): one margin left and right, 64-120px on a desktop, 16-24px on a phone",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "container-edges"
+   ],
+   "wheres": [
+    "div#root > div.app-shell > div.app-frame > header.topbar \"Skip to contentDDDr. Demo\""
+   ],
+   "reason": "The top bar spans its app-frame column by design; the 64-120px marketing container does not apply to this shell."
+  },
+  {
+   "check": "row-lines",
+   "where": "div.wrap > div.stack.enter-once > section.card:nth-of-type(2) > div.grid.grid-3 \"PatientRamesh KumarAnanya GowdaLakshmi D\"",
+   "msg": "a row of 3 items: its first item starts at 165px, the container's left line at 140px; its last item ends at 1039px, the container's right line at 1064px (2px either way) (SR-7)",
+   "fix": "start the row's first item on the container's left line and end its last on the right line, every item one height",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "div.wrap > div.stack.enter-once > section.card:nth-of-type(2) > div.grid.grid-3 \"PatientRamesh KumarAnanya GowdaLakshmi D\""
+   ],
+   "reason": "Dashboard cards keep their own internal padding; they are not a marketing row spanning the page container edges."
+  }
+ ],
+ "warnCount": 16,
+ "at": "2026-11-29T18:05:19.311Z",
+ "openTold": true
+}

@@ -1,0 +1,27 @@
+@media print {
+  body * { visibility: hidden !important; }
+  .print-view, .print-view * { visibility: visible !important; }
+  .print-view {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 18mm !important;
+    background: #fff !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: 12pt !important;
+    color: #000 !important;
+  }
+  .print-view h1 { font-size: 20pt !important; }
+  .print-view h2 { font-size: 14pt !important; margin-top: 14pt !important; }
+  .print-view table { width: 100%; border-collapse: collapse; }
+  .print-view th, .print-view td { border: 1px solid #999; padding: 6pt; text-align: left; }
+  .print-view .print-flags { border: 2pt solid #000; padding: 10pt; margin-top: 14pt; }
+  .print-view .no-print { display: none !important; }
+  .print-view .care-card-print { font-size: 16pt !important; line-height: 1.5 !important; }
+  .print-view[data-active="false"],
+  .print-view[data-active="false"] * { display: none !important; visibility: hidden !important; }
+}
