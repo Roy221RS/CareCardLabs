@@ -45,6 +45,24 @@ class Consultation(BaseModel):
     demo_script_id: str | None
 
 
+class ClinicalNoteSummary(BaseModel):
+    """Dashboard list row for a note and its latest care card (Member B A0)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    consultation_id: int
+    patient_id: int
+    note_id: int
+    note_status: str
+    note_version: int
+    note_updated_at: datetime
+    care_card_id: int | None = None
+    care_card_status: str | None = None
+    care_card_language: str | None = None
+    care_card_version: int | None = None
+    approved_at: datetime | None = None
+
+
 class ConsultationCreate(BaseModel):
     patient_id: int
     demo_script_id: str | None = None

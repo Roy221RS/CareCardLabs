@@ -1,13 +1,12 @@
 # One-command start: docker compose up --build
-# Backend-only for now. Member A's frontend will take host port 3000 later;
-# until then port 3000 serves the API (/docs, /api/health).
+# Host port 3000 serves the frontend. /api, /ws and /docs proxy to the backend.
 services:
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    ports:
-      - "3000:8000"
+    expose:
+      - "8000"
     environment:
       STT_PROVIDER: ${STT_PROVIDER:-mock}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
@@ -18,4 +17,14 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
       CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.75}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
     restart: unless-stopped

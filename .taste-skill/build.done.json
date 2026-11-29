@@ -1,0 +1,11 @@
+{
+ "page": null,
+ "url": "http://localhost:5173/?gate=final",
+ "root": null,
+ "kind": "software",
+ "category": "Bilingual OPD voice co-pilot",
+ "primary": "Start consultation",
+ "rounds": 3,
+ "start": "2026-11-29T17:22:15.285Z",
+ "by": "gate.mjs --start"
+}

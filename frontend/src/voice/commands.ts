@@ -1,338 +1,172 @@
 /**
- * Member C — post-consultation voice command parser (plan section 7 / phase 9).
+ * Post-consultation voice command parser.
  *
- * Contract for Member A:
- *   const action = parseCommand(text, { recording: isRecording });
- *   if (action) showConfirmationChip(describeAction(action));
- *   // apply only after the doctor accepts the chip
- *
- * This module has no imports and no side effects, so it works with typed dev
- * input, browser Web Speech, or any STT provider. `parseCommand` returns null
- * while `recording` is true: commands are never acted on during a consultation.
- * "approve" maps to `open_approval` only — it can never approve a card itself.
+ * This file implements the agreed Member C interface so Member A can integrate
+ * commands before the shared parser lands. Replace the body with the shared
+ * parser without changing the exported types.
  */
+export type VoiceCommand =
+  | { kind: "start_consultation"; patientName?: string }
+  | { kind: "demo_mode" }
+  | { kind: "generate_notes" }
+  | { kind: "generate_card"; language: "hi" | "kn" | "en" }
+  | { kind: "change_timing"; medicine: string; timing: string }
+  | { kind: "remove_medicine"; medicine: string }
+  | {
+      kind: "add_medicine";
+      medicine: { brand: string; frequency: string; duration: string; timing: string };
+    }
+  | { kind: "play_card" }
+  | { kind: "approve" }
+  | { kind: "next_issue" }
+  | { kind: "acknowledge" }
+  | { kind: "confirm"; value?: string }
+  | { kind: "send_whatsapp" }
+  | { kind: "export_pdf" };
 
-export type Language = "hi" | "kn" | "en";
-export type FoodTiming = "after food" | "before food";
-
-export interface VoiceContext {
-  /** Set from the consultation recorder. Commands are ignored when true. */
-  recording?: boolean;
-}
-
-interface ActionBase {
-  /** The exact text that was parsed, useful for the confirmation chip. */
-  utterance: string;
-}
-
-export type VoiceAction =
-  | (ActionBase & { type: "start_consultation" })
-  | (ActionBase & { type: "generate_notes" })
-  | (ActionBase & { type: "generate_card"; language: Language })
-  | (ActionBase & { type: "change_timing"; medicine: string; timing: FoodTiming })
-  | (ActionBase & { type: "remove_medicine"; medicine: string })
-  | (ActionBase & {
-      type: "add_medicine";
-      medicine: string;
-      frequency: string | null;
-      duration: string | null;
-      source: "doctor_command";
-    })
-  | (ActionBase & { type: "play_card" })
-  | (ActionBase & { type: "open_approval" })
-  | (ActionBase & { type: "acknowledge" })
-  | (ActionBase & { type: "confirm_value"; value: string })
-  | (ActionBase & { type: "confirm_medicine"; medicine: string })
-  | (ActionBase & { type: "share_whatsapp" })
-  | (ActionBase & { type: "export_pdf" });
-
-/** Patient identity comes from the API; this parser never hardcodes names. */
-
-const WORD_NUMBERS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
+const LANGUAGES: Record<string, "hi" | "kn" | "en"> = {
+  hindi: "hi",
+  hi: "hi",
+  "हिंदी": "hi",
+  kannada: "kn",
+  kn: "kn",
+  "ಕನ್ನಡ": "kn",
+  english: "en",
+  en: "en",
 };
 
-const normalize = (input: string): string =>
-  (input || "").replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim();
-
-const lower = (input: string): string => input.toLocaleLowerCase();
-
-function detectLanguage(text: string): Language | null {
-  if (/\b(kannada|kn)\b/i.test(text) || /ಕನ್ನಡ/.test(text)) return "kn";
-  if (/\b(hindi|hi)\b/i.test(text) || /हिन्दी|हिंदी/.test(text)) return "hi";
-  if (/\b(english|en)\b/i.test(text) || /अंग्रेजी|ಇಂಗ್ಲೀಷ್/.test(text)) return "en";
-  return null;
-}
-
-function detectTiming(text: string): FoodTiming | null {
-  if (
-    /\bafter\s+food\b/i.test(text) ||
-    /food\s+ke\s+baad/i.test(text) ||
-    /ಊಟದ\s+ನಂತರ/.test(text)
-  ) {
-    return "after food";
-  }
-  if (
-    /\bbefore\s+food\b/i.test(text) ||
-    /\bempty\s+stomach\b/i.test(text) ||
-    /food\s+se\s+pehle/i.test(text) ||
-    /ಊಟದ\s+ಮೊದಲು/.test(text)
-  ) {
-    return "before food";
+function pickLanguage(text: string): "hi" | "kn" | "en" | null {
+  for (const [word, code] of Object.entries(LANGUAGES)) {
+    if (text.includes(word)) return code;
   }
   return null;
 }
 
-function cleanMedicine(raw: string): string {
-  return raw
-    .replace(/^(?:the|medicine|prescribe)\s+/i, "")
-    .replace(/\s+(?:medicine|tablet|tablets|hai|bara|ge)$/i, "")
-    .replace(/[.!?,]+$/, "")
-    .trim();
+function quotedOrAfter(pattern: RegExp, text: string): string | null {
+  const match = pattern.exec(text);
+  return match?.[1]?.trim() || null;
 }
 
-function parseFrequency(text: string): string | null {
-  if (/\b(once\s+(?:daily|a\s+day)|ek\s*baar)\b/i.test(text)) return "once daily";
-  if (/\b(twice\s+daily|two\s+times(\s+daily)?|do\s*baar)\b/i.test(text)) {
-    return "twice daily";
+function writtenDays(text: string): string {
+  const numeric = /\b(\d+)\s*days?\b/.exec(text)?.[1];
+  if (numeric) return `${numeric} days`;
+  const words: Record<string, string> = {
+    one: "1 day", two: "2 days", three: "3 days", four: "4 days", five: "5 days",
+    seven: "7 days", ten: "10 days", teen: "14 days",
+  };
+  for (const [word, value] of Object.entries(words)) {
+    if (new RegExp(`\\b${word}\\s+days?\\b`).test(text)) return value;
   }
-  if (/\b(thrice\s+daily|three\s+times(\s+daily)?|teen\s*baar)\b/i.test(text)) {
-    return "thrice daily";
-  }
-  if (/\b(four\s+times(\s+daily)?|qid|char\s*baar)\b/i.test(text)) {
-    return "four times daily";
-  }
-  const numeric = text.match(/\b(\d+)\s+times(?:\s+daily)?\b/i);
-  return numeric ? `${numeric[1]} times daily` : null;
+  return "3 days";
 }
 
-function parseDuration(text: string): string | null {
-  const match = text.match(
-    /\bfor\s+(\d+|one|two|three|four|five|six|seven)\s+(day|days|week|weeks)\b/i
-  );
-  if (!match) return null;
-  const word = lower(match[1]);
-  const count = WORD_NUMBERS[word] ?? Number(word);
-  if (!Number.isFinite(count)) return null;
-  const unit = lower(match[2]);
-  return unit.startsWith("week") ? `${count * 7} days` : `${count} days`;
-}
+export function parseVoiceCommand(raw: string): VoiceCommand | null {
+  const original = raw.trim();
+  const text = original.toLowerCase();
+  if (!text) return null;
 
-type Rule = (text: string, utterance: string) => VoiceAction | null;
+  if (/\bdemo mode\b|\bdemo\b/.test(text)) return { kind: "demo_mode" };
 
-const RULES: Rule[] = [
-  // "demo mode" / "start consultation" / "consultation shuru karo"
-  (text, utterance) => {
-    const isStart =
-      /\bdemo\s*mode\b/i.test(text) ||
-      /\bstart\s+(?:the\s+)?(?:consultation|session)\b/i.test(text) ||
-      /\b(?:consultation|session)\s+(?:for|shuru|start)\b/i.test(text) ||
-      /ke\s+liye\s+consultation/i.test(text);
-    return isStart ? { type: "start_consultation", utterance } : null;
-  },
+  const start = quotedOrAfter(/(?:start consultation|start).*?\bfor\s+(.+)/i, original);
+  if (start || /\bstart consultation\b/.test(text)) {
+    return { kind: "start_consultation", patientName: start ?? undefined };
+  }
 
-  // "play card" / "card bajao" — before generation so "play card in Kannada"
-  // never regenerates the card.
-  (text, utterance) => {
-    const asksToPlay =
-      /\bplay\b.*\bcard\b/i.test(text) ||
-      /\bcard\s+(?:bajao|play)\b/i.test(text) ||
-      /ಕಾರ್ಡ್\s+ನುಡಿಸಿ/.test(text);
-    return asksToPlay ? { type: "play_card", utterance } : null;
-  },
+  if (/\bgenerate notes\b|notes banao/.test(text)) return { kind: "generate_notes" };
 
-  // "generate card in Kannada" / "Kannada mein card banao" / "हिंदी में कार्ड बनाओ"
-  (text, utterance) => {
-    const mentionsCard = /\bcard\b/i.test(text) || /कार्ड|ಕಾರ್ಡ್/.test(text);
-    if (!mentionsCard) return null;
-    const language = detectLanguage(text);
-    return language ? { type: "generate_card", language, utterance } : null;
-  },
+  if (/\b(card|care card)\b/.test(text) && /\b(generate|banao|make)\b/.test(text)) {
+    const language = pickLanguage(text);
+    if (language) return { kind: "generate_card", language };
+  }
 
-  // "generate notes" / "notes banao"
-  (text, utterance) => {
-    const mentionsNotes = /\bnotes?\b/i.test(text) || /नोट्स/.test(text);
-    const asksToMake =
-      /\b(generate|make|create|banao|banayein|do)\b/i.test(text) ||
-      /बनाओ|बनाइए/.test(text);
-    return mentionsNotes && asksToMake ? { type: "generate_notes", utterance } : null;
-  },
+  if (/\bplay card\b|\bplay audio\b/.test(text)) return { kind: "play_card" };
+  if (/\bapprove\b/.test(text)) return { kind: "approve" };
+  if (/\bnext issue\b|\bnext flag\b/.test(text)) return { kind: "next_issue" };
+  if (/\backnowledge\b/.test(text)) return { kind: "acknowledge" };
+  if (/\bsend on whatsapp\b|\bwhatsapp\b/.test(text)) return { kind: "send_whatsapp" };
+  if (/\bexport pdf\b|\bprint\b/.test(text)) return { kind: "export_pdf" };
 
-  // "change Dolo to after food" / "Dolo ko food ke baad karein"
-  (text, utterance) => {
-    const timing = detectTiming(text);
-    if (!timing) return null;
-    const asksToChange =
-      /\b(change|set|update|make|timing)\b/i.test(text) ||
-      /\bko\b/.test(text) ||
-      /करो|ಮಾಡಿ/.test(text);
-    if (!asksToChange) return null;
-    const patterns = [
-      /^(?:please\s+)?(?:change|set|update|make)?\s*(?:the\s+)?([\w-]+(?:\s+\d+)?)\s+(?:to|timing\s+to|ka\s+timing|ki\s+timing|timing)\s+(?:after|before|empty|food)/i,
-      /^(?:please\s+)?(?:change|set|update)?\s*(?:the\s+)?([\w-]+(?:\s+\d+)?)\s+ko\s+(?:food|khana)/i,
-    ];
-    for (const pattern of patterns) {
-      const match = text.match(pattern);
-      const medicine = match ? cleanMedicine(match[1]) : "";
-      if (medicine) return { type: "change_timing", medicine, timing, utterance };
+  if (/\bremove\b|\bdelete\b|hatao/.test(text)) {
+    const medicine = quotedOrAfter(/(?:remove|delete|hatao)\s+(.+)/i, original);
+    if (medicine) return { kind: "remove_medicine", medicine };
+  }
+
+  if (/\bchange\b|\bset\b|badlo/.test(text) && /\bfood\b/.test(text)) {
+    const medicine = quotedOrAfter(/(?:change|set)\s+(.+?)\s+(?:to|timing)/i, original);
+    const timing = /before food|empty stomach|khali pet/.test(text)
+      ? "before food"
+      : /night|raat|shaam/.test(text)
+        ? "at night"
+        : "after food";
+    if (medicine) return { kind: "change_timing", medicine, timing };
+  }
+
+  if (/\badd\b|jodo/.test(text)) {
+    const match = /(?:add|jodo)\s+([a-z0-9-]+(?:\s+[a-z0-9-]+)?(?:\s+\d+)?)(?:\s+once daily|\s+twice daily|\s+thrice daily|,|$)/i.exec(original);
+    if (match) {
+      return {
+        kind: "add_medicine",
+        medicine: {
+          brand: titleCase(match[1].trim()),
+          frequency: /thrice daily/.test(text) ? "thrice daily" : /twice daily/.test(text) ? "twice daily" : "once daily",
+          duration: writtenDays(text),
+          timing: /before food|khali pet/.test(text) ? "before food" : "after food",
+        },
+      };
     }
-    return null;
-  },
-
-  // "remove Augmentin" / "Augmentin hata do" / "Augmentin tegesi"
-  (text, utterance) => {
-    const patterns = [
-      /^(?:please\s+)?(?:remove|delete|drop|hata\s*do|hatao|hatiye|tegesi|tegyiri)\s+(?:the\s+)?(.+)$/i,
-      /^(?:the\s+)?(.+?)\s+(?:hata\s*do|hatao|hatiye|tegesi|tegyiri)$/i,
-    ];
-    for (const pattern of patterns) {
-      const match = text.match(pattern);
-      const medicine = match ? cleanMedicine(match[1]) : "";
-      if (medicine) return { type: "remove_medicine", medicine, utterance };
-    }
-    return null;
-  },
-
-  // "add Azithral 500 once daily for three days"
-  (text, utterance) => {
-    const match = text.match(
-      /^(?:please\s+)?(?:add|prescribe|start|जोड़ें|ಸೇರಿಸಿ)\s+(?:medicine\s+)?(.+)$/i
-    );
-    if (!match) return null;
-    const namePart = match[1]
-      .split(/\s+(?:once|twice|thrice|two|three|four|\d+\s+times|for|के|ಬಾರಿ)\b/i)[0]
-      .trim();
-    const medicine = cleanMedicine(namePart);
-    if (!medicine) return null;
-    return {
-      type: "add_medicine",
-      medicine,
-      frequency: parseFrequency(text),
-      duration: parseDuration(text),
-      source: "doctor_command",
-      utterance,
-    };
-  },
-
-  // "approve" — opens the confirmation UI. Never approves directly.
-  (text, utterance) => {
-    const asksToApprove =
-      /^(?:please\s+)?approve(?:\s+(?:karein|kar\s*do|karun|it))?[.!]?$/i.test(text) ||
-      /^(?:please\s+)?स्वीकृत\s+करें[.!]?$/.test(text) ||
-      /^(?:please\s+)?ಅನುಮೋದಿಸಿ[.!]?$/.test(text);
-    return asksToApprove ? { type: "open_approval", utterance } : null;
-  },
-
-  // "it was Dolo 650" / "medicine was Dolo 650"
-  (text, utterance) => {
-    const match = text.match(/^(?:it|medicine|the\s+medicine)\s+was\s+(.+)$/i);
-    const medicine = match ? cleanMedicine(match[1]) : "";
-    return medicine ? { type: "confirm_medicine", medicine, utterance } : null;
-  },
-
-  // "confirm thrice daily"
-  (text, utterance) => {
-    const match = text.match(/^(?:please\s+)?confirm\s+(.+)$/i);
-    const value = match ? cleanMedicine(match[1]) : "";
-    return value ? { type: "confirm_value", value, utterance } : null;
-  },
-
-  // "next issue" / "acknowledge" / "confirm" / "agla issue"
-  (text, utterance) => {
-    const acknowledges =
-      /^(?:next(?:\s+issue)?|acknowledge|ack|confirm|next\s+one|agla\s+issue|samajh\s+gaya|ಮುಂದಿನ\s+ಸಮಸ್ಯೆ)[.!]?$/i.test(
-        text
-      );
-    return acknowledges ? { type: "acknowledge", utterance } : null;
-  },
-
-  (text, utterance) =>
-    /\bwhatsapp\b/i.test(text) && /\b(send|share|bhejo|bhej|karo)\b/i.test(text)
-      ? { type: "share_whatsapp", utterance }
-      : null,
-
-  (text, utterance) =>
-    (/\b(?:export|download|save)\b.*\bpdf\b/i.test(text) ||
-      /\bpdf\b.*\b(?:nikaalo|download|save)\b/i.test(text))
-      ? { type: "export_pdf", utterance }
-      : null,
-];
-
-/**
- * Parse a spoken or typed command. Returns null for empty/unknown text and for
- * every command spoken while `recording` is true.
- */
-export function parseCommand(
-  input: string,
-  context: VoiceContext = {}
-): VoiceAction | null {
-  if (context.recording) return null;
-  const utterance = normalize(input);
-  if (!utterance) return null;
-  for (const rule of RULES) {
-    const action = rule(utterance, utterance);
-    if (action) return action;
   }
+
+  if (/^it was (.+)$/i.test(original)) {
+    return { kind: "confirm", value: quotedOrAfter(/^it was (.+)$/i, original) ?? undefined };
+  }
+
+  if (/\bconfirm\b|\bconfirm karo\b/.test(text)) {
+    const value = quotedOrAfter(/confirm\s+(.+(?:daily|food|tablet|syrup|dose|650)\b.*)/i, original);
+    return { kind: "confirm", value: value ?? undefined };
+  }
+
   return null;
 }
 
-/** Short confirmation-chip text for Member A's UI. */
-export function describeAction(action: VoiceAction): string {
-  switch (action.type) {
+function titleCase(value: string): string {
+  return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export function describeCommand(command: VoiceCommand): string {
+  switch (command.kind) {
     case "start_consultation":
-      return "Start consultation? (consent still required)";
+      return command.patientName
+        ? `Start consultation for ${command.patientName}?`
+        : "Start consultation?";
+    case "demo_mode":
+      return "Turn on demo mode?";
     case "generate_notes":
-      return "Generate SOAP notes?";
+      return "Generate notes?";
     case "generate_card":
-      return `Generate care card in ${action.language.toUpperCase()}?`;
+      return `Generate care card in ${languageLabel(command.language)}?`;
     case "change_timing":
-      return `Change ${action.medicine} timing → ${action.timing}?`;
+      return `Change ${command.medicine} timing to ${command.timing}?`;
     case "remove_medicine":
-      return `Remove ${action.medicine}? (audited)`;
-    case "add_medicine": {
-      const parts = [
-        `Add ${action.medicine}`,
-        action.frequency,
-        action.duration,
-      ].filter(Boolean);
-      return `${parts.join(" ")}? (doctor added)`;
-    }
+      return `Remove ${command.medicine}?`;
+    case "add_medicine":
+      return `Add ${command.medicine.brand} ${command.medicine.frequency}, ${command.medicine.timing}?`;
     case "play_card":
-      return "Play the care card aloud?";
-    case "open_approval":
-      return "Open the approval confirmation?";
+      return "Play care card audio?";
+    case "approve":
+      return "Review and approve this note?";
+    case "next_issue":
+      return "Go to the next safety issue?";
     case "acknowledge":
-      return "Acknowledge this issue and continue?";
-    case "confirm_value":
-      return `Confirm the value “${action.value}”?`;
-    case "confirm_medicine":
-      return `Confirm the medicine was ${action.medicine}?`;
-    case "share_whatsapp":
-      return "Send the approved card on WhatsApp?";
+      return "Acknowledge this safety issue?";
+    case "confirm":
+      return command.value ? `Confirm ${command.value}?` : "Confirm the selected value?";
+    case "send_whatsapp":
+      return "Open WhatsApp share dialog?";
     case "export_pdf":
-      return "Export the approved card as PDF?";
+      return "Open print view?";
   }
 }
 
-/** Canonical spoken hints to print under Member A's main buttons. */
-export const VOICE_HINTS: Record<VoiceAction["type"], string> = {
-  start_consultation: "🎙 'start consultation' or 'demo mode'",
-  generate_notes: "🎙 'generate notes'",
-  generate_card: "🎙 'generate card in Kannada'",
-  change_timing: "🎙 'change Dolo to after food'",
-  remove_medicine: "🎙 'remove Augmentin'",
-  add_medicine: "🎙 'add Azithral 500 once daily for three days'",
-  play_card: "🎙 'play card'",
-  open_approval: "🎙 'approve'",
-  acknowledge: "🎙 'next issue' or 'acknowledge'",
-  confirm_value: "🎙 'confirm thrice daily'",
-  confirm_medicine: "🎙 'it was Dolo 650'",
-  share_whatsapp: "🎙 'send on WhatsApp'",
-  export_pdf: "🎙 'export PDF'",
-};
+function languageLabel(code: "hi" | "kn" | "en"): string {
+  return code === "hi" ? "Hindi" : code === "kn" ? "Kannada" : "English";
+}

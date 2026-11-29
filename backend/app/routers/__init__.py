@@ -2,10 +2,19 @@
 
 from fastapi import APIRouter
 
-from app.routers import audio, consultations, demo, drugs, notes, patients
+from app.routers import (
+    audio,
+    consultations,
+    dashboard,
+    demo,
+    drugs,
+    notes,
+    patients,
+)
 
 api_router = APIRouter()
 api_router.include_router(patients.router, prefix="/patients", tags=["patients"])
+api_router.include_router(dashboard.router, tags=["dashboard"])
 api_router.include_router(consultations.router, tags=["consultations"])
 api_router.include_router(consultations.segments_router, prefix="/segments", tags=["segments"])
 api_router.include_router(demo.router, prefix="/demo", tags=["demo"])

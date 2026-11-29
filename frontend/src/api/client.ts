@@ -1,0 +1,97 @@
+import type {
+  CareCardResponse,
+  ClinicalNoteSummary,
+  Consultation,
+  DemoScript,
+  DrugMatch,
+  GenerateResponse,
+  NoteResponse,
+  Patient,
+  ReviewResponse,
+  SafetyFlag,
+  Segment,
+  WhatsAppText,
+} from "../lib/api-types";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    const detail = await response
+      .json()
+      .then((body: { detail?: unknown }) =>
+        typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? response.statusText),
+      )
+      .catch(() => response.statusText);
+    throw new ApiError(response.status, detail || `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+export const api = {
+  patients: () => request<Patient[]>("/patients"),
+  patient: (id: number) => request<Patient>(`/patients/${id}`),
+  demoScripts: () => request<DemoScript[]>("/demo/scripts"),
+  consultations: () => request<Consultation[]>("/consultations"),
+  clinicalNotes: () => request<ClinicalNoteSummary[]>("/clinical-notes"),
+
+  createConsultation: (patientId: number, demoScriptId?: string | null) =>
+    request<Consultation>("/consultations", json("POST", { patient_id: patientId, demo_script_id: demoScriptId ?? null })),
+  consent: (id: number) => request<Consultation>(`/consultations/${id}/consent`, json("POST")),
+  end: (id: number) => request<Consultation>(`/consultations/${id}/end`, json("POST")),
+  patchSegment: (id: number, body: { speaker?: string; text?: string; doctor_fixed?: boolean }) =>
+    request<Segment>(`/segments/${id}`, json("PATCH", body)),
+  pasteTranscript: (id: number, text: string) =>
+    request<Segment[]>(`/consultations/${id}/transcript/paste`, json("POST", { text })),
+  uploadAudio: (id: number, seq: number, blob: Blob, mime = blob.type || "audio/webm") => {
+    const body = new FormData();
+    body.append("seq", String(seq));
+    body.append("mime", mime);
+    body.append("audio", blob, `chunk-${seq}.webm`);
+    return request<Segment[]>(`/consultations/${id}/audio`, { method: "POST", body });
+  },
+
+  generate: (id: number, careCardLanguage: "hi" | "kn" | "en") =>
+    request<GenerateResponse>(`/consultations/${id}/generate`, json("POST", { care_card_language: careCardLanguage })),
+  review: (id: number) => request<ReviewResponse>(`/consultations/${id}/review`),
+  patchNote: (id: number, body: { soap_json?: unknown; field_path?: string; value?: unknown; remove?: boolean }) =>
+    request<NoteResponse>(`/notes/${id}`, json("PATCH", body)),
+  patchCareCard: (id: number, body: { content_json?: unknown; field_path?: string; value?: unknown; remove?: boolean }) =>
+    request<CareCardResponse>(`/care-cards/${id}`, json("PATCH", body)),
+  resolveFlag: (id: number, action: "resolved" | "acknowledged", note?: string) =>
+    request<SafetyFlag>(`/flags/${id}/resolve`, json("POST", { action, note: note ?? null })),
+  approve: (id: number) => request<{ status: string; approved_at: string }>(`/consultations/${id}/approve`, json("POST")),
+  whatsappText: (careCardId: number) => request<WhatsAppText>(`/care-cards/${careCardId}/whatsapp-text`),
+  drugMatch: (name: string) =>
+    request<DrugMatch>(`/drugs/match?name=${encodeURIComponent(name)}`),
+};
+
+export function careCardAudioUrl(careCardId: number): string {
+  return `/api/care-cards/${careCardId}/audio`;
+}
+
+export function transcriptSocketUrl(consultationId: number): string {
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws/consultations/${consultationId}/transcript`;
+}

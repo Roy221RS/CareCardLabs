@@ -33,11 +33,10 @@ No `.env` file or API keys are needed:
 docker compose up --build
 ```
 
-Open `http://localhost:3000/docs` for the API, or `http://localhost:3000/api/health`
-for the health check. Host port 3000 maps to the backend on 8000. Speech and TTS
-features return a clear "key not set" message until a provider key is supplied;
-the rest of the demo works without keys. Member A's frontend will take port 3000
-when it lands.
+Open `http://localhost:3000` for the OPD app. The same origin proxies `/api`,
+`/ws` and `/docs` to the backend, so no `.env` file or API keys are needed.
+Speech and TTS features return a clear "key not set" message until a provider key
+is supplied; the rest of the demo works without keys.
 
 ## Tests
 
