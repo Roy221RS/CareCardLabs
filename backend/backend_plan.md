@@ -72,6 +72,7 @@ Source of truth: `plan .md` (Section 9 phases, Section 14 ownership/contracts). 
 
 - `test_api_flow.py`: full create → consent → replay → end → generate → resolve → approve for each demo script. Harden error mapping (409/404/validation), language-uncertain gating on generate.
 - **AC:** all backend tests pass; offline chunk replay preserving `seq` order works with A's IndexedDB queue.
+- **Result (2026-11-29):** complete. `AudioChunk` buffers `(consultation_id, seq)` so a later chunk arriving first is transcribed but not persisted until the gap is filled, then flushed in order and broadcast; retries are idempotent. Demo-script language is stored on the consultation, generate records a `language_selected` audit entry and rejects an omitted/unsupported card language (422). Missing extraction provider now maps to 503 instead of a 500. Full create → consent → replay → end → generate → resolve → approve runs for both local demo scripts; 43 backend tests pass.
 
 ## Phase 11 — Demo prep
 
@@ -83,3 +84,29 @@ Source of truth: `plan .md` (Section 9 phases, Section 14 ownership/contracts). 
 - Branch as `b/<feature>`; small PRs (<400 lines), one review from A or C.
 - Hard dependency on C: demo scripts, `clean_text`, `detect_corrections`, `generate_soap`, `generate_care_card`, providers. Build against their stub versions at C1, then swap bodies without changing signatures.
 - Biggest risk: schema changes after freeze. Keep `source`/`corrected`/`version` fields present from day one so Phase 9 and Phase 8 don't need contract changes.
+
+## Submission readiness — hackathon judge checklist (Phase 11 addendum)
+
+Source: the hackathon startup instructions shared by the team. Audit as of 2026-11-29:
+
+| Requirement | Status | Notes |
+|---|---|---|
+| GitHub project is public | **Pass, but code not visible** | `github.com/Roy221RS/CareCardLabs` is Public, but `main` only has the initial README. All B work is on local branch `Roy/backend` and uncommitted; commit/push/PR is required before judges can inspect it. |
+| `docker-compose.yml` for one-command start | **Fail** | No `docker-compose.yml` and no `backend/Dockerfile` exist. |
+| Open a compose port and see *our app* | **Fail** | No `frontend/` directory yet; FastAPI has no `/` route, so port 8000 returns a 404 JSON response (default-server behaviour). |
+| Starts with no secret keys | **Pass (backend)** | `config.py` uses env defaults, no `.env` is required. STT returns 503 “No speech provider configured — use demo mode or paste transcript”; TTS returns 503 with browser fallback. `POST /generate` still needs C's `extractor.py`, and demo scripts return `[]` until C lands them; neither prevents startup. |
+| `.env.example` with placeholders | **Pass** | Root `.env.example` lists STT/LLM/TTS variables with blank values; `.env` is gitignored. |
+| ≥300 lines of own code | **Pass** | ~3,900 lines of backend Python written in this build, including ~1,100 lines of tests. Uncommitted, so not yet visible on the public repo. |
+
+Actions before submission:
+
+1. Commit the B work on `Roy/backend`, push it, and open/merge a PR so the public repository contains the code.
+2. Add root `docker-compose.yml`, `backend/Dockerfile` and `backend/.dockerignore`. Backend command: `uvicorn app.main:app --host 0.0.0.0 --port 8000`. Expose host port **3000** (`ports: ["3000:8000"]` for the backend-only interim). Use `${VAR:-default}` env interpolation only — no required `env_file: .env` — so `docker compose up --build` works with no `.env`.
+3. Decide what port 3000 serves:
+   - **Recommended:** wait for A's `frontend/`, add a `frontend` service on host 3000 and proxy `/api` + `/ws` to the backend on 8000. This shows the real PatientPicker main screen.
+   - **Interim B-only:** add a minimal B-owned HTML route at FastAPI `/` listing the synthetic patients, links to `/docs` and the “Demo reference data — not for clinical use” label. In-lane for B, but not the planned product screen.
+   - Mapping 3000 straight to `/docs` is the fastest option but likely reads as a default server page to judges.
+4. Verify with no `.env` present: `docker compose up --build`; `curl http://localhost:3000/api/health` → `{"status":"ok"}`; open `http://localhost:3000/` and confirm a real main screen; confirm key-not-set messages appear for STT/TTS instead of startup errors.
+5. Add a short “One-command demo” section to `README.md` with the compose command and the no-keys behaviour.
+
+Ownership note: root scaffolding (`README.md`, `Makefile`, `.env.example`, CI) was created by B in Phase 0, so B can own the compose/Docker files. The `frontend` service block needs A's package scripts before it can be written correctly.
