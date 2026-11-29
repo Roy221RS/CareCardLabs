@@ -299,7 +299,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 
-.waveform {
+.equalizer {
+  display: block;
   width: 100%; height: 120px;
   background: var(--panel);
   border: 1px solid var(--divider);

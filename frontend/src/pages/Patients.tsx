@@ -8,7 +8,7 @@ import { ConsentDialog } from "../components/ConsentDialog";
 import { VoiceCommandBar } from "../components/VoiceCommandBar";
 import { VoiceHint } from "../components/VoiceHint";
 import { initials, languageLabel } from "../lib/status";
-import type { VoiceCommand } from "../voice/commands";
+import type { VoiceAction } from "../voice/commands";
 
 export function Patients() {
   const { search, settings } = useApp();
@@ -25,17 +25,11 @@ export function Patients() {
   const selected = rows.find((patient) => patient.id === selectedId) ?? null;
   const script = (scripts.data ?? []).find((item) => item.id === settings.defaultScriptId) ?? null;
 
-  const handleCommand = (command: VoiceCommand) => {
-    if (command.kind === "start_consultation") {
-      const match = rows.find((item) => item.name.toLowerCase() === command.patientName?.toLowerCase());
-      start.requestStart(match ?? selected, script);
-      return;
+  const handleCommand = (action: VoiceAction) => {
+    if (action.type === "start_consultation") {
+      const wantsDemo = /demo/i.test(action.utterance);
+      start.requestStart(selected, wantsDemo ? (scripts.data ?? [])[0] ?? null : script);
     }
-    if (command.kind === "demo_mode") {
-      start.requestStart(selected, (scripts.data ?? [])[0] ?? null);
-      return;
-    }
-    return;
   };
 
   return (
@@ -81,7 +75,7 @@ export function Patients() {
               </span>
             </div>
             <div className="card__footer">
-              <VoiceHint command={`start consultation for ${patient.name}`} />
+              <VoiceHint command="start consultation" />
               <button
                 className="arrow-disc"
                 aria-label={`Start consultation for ${patient.name}`}
@@ -101,7 +95,7 @@ export function Patients() {
         <p className="card card__body">{rows.length === 0 ? "No synthetic patients loaded." : "No patients match this search."}</p>
       )}
 
-      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation for Ramesh" />
+      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation, demo mode" />
       <ConsentDialog
         patient={start.patient}
         script={start.script}

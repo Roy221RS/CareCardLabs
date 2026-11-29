@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from sqlalchemy.orm import sessionmaker
@@ -9,7 +10,8 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from app import models  # noqa: F401  # registers tables in SQLModel.metadata
 
-DB_PATH = Path(__file__).resolve().parents[1] / "data" / "app.db"
+DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "data" / "app.db"
+DB_PATH = Path(os.environ.get("CARECARD_DB_PATH", DEFAULT_DB_PATH))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 engine = create_engine(

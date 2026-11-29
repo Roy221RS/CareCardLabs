@@ -12,7 +12,7 @@ import { VoiceCommandBar } from "../components/VoiceCommandBar";
 import { VoiceHint } from "../components/VoiceHint";
 import type { DemoScript } from "../lib/api-types";
 import { formatDateTime } from "../lib/status";
-import type { VoiceCommand } from "../voice/commands";
+import type { VoiceAction } from "../voice/commands";
 
 export function Overview() {
   const { settings, updateSettings, notify } = useApp();
@@ -59,22 +59,17 @@ export function Overview() {
         notify("No demo script loaded — add one or use live recording");
         return;
       }
-      const scriptPatient = patientList.find((item) => item.name === selectedScript.patient_name) ?? selectedPatient;
-      start.requestStart(scriptPatient, selectedScript);
+      start.requestStart(selectedPatient, selectedScript);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [demoMode, selectedScript, selectedPatient, patientList, notify, start]);
+  }, [demoMode, selectedScript, selectedPatient, notify, start]);
 
-  const handleCommand = (command: VoiceCommand) => {
-    if (command.kind === "start_consultation") {
-      const match = patientList.find((item) => item.name.toLowerCase() === command.patientName?.toLowerCase());
-      start.requestStart(match ?? selectedPatient, effectiveScript);
-      return;
-    }
-    if (command.kind === "demo_mode") {
-      setDemoMode(true);
-      notify("Demo mode on");
+  const handleCommand = (action: VoiceAction) => {
+    if (action.type === "start_consultation") {
+      const wantsDemo = /demo/i.test(action.utterance);
+      if (wantsDemo) setDemoMode(true);
+      start.requestStart(selectedPatient, wantsDemo ? (scriptList[0] ?? null) : effectiveScript);
       return;
     }
     notify("Use this command on the consultation or review screen");
@@ -258,7 +253,7 @@ export function Overview() {
         </div>
       </section>
 
-      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation for Ramesh, demo mode" />
+      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation, demo mode" />
       <ConsentDialog
         patient={start.patient}
         script={start.script}

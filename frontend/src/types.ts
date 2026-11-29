@@ -241,6 +241,30 @@ export interface paths {
         patch: operations["patch_care_card_api_care_cards__care_card_id__patch"];
         trace?: never;
     };
+    "/api/consultations/{consultation_id}/manual-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manual Entry
+         * @description Fill an empty field with a doctor-entered value and explicit provenance.
+         *
+         *     Approval is deliberately a separate call. Manual values are tagged
+         *     ``doctor_manual`` instead of being reported as unsourced extractions, and
+         *     note edits are mirrored into the care card deterministically.
+         */
+        post: operations["manual_entry_api_consultations__consultation_id__manual_entry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flags/{flag_id}/resolve": {
         parameters: {
             query?: never;
@@ -370,6 +394,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdviceItem
+         * @description A doctor-spoken (or doctor-entered) non-drug instruction.
+         *
+         *     ``source_segment_ids`` is required for speech-derived advice. Manual
+         *     entries carry ``source="doctor_manual"`` and an empty citation list.
+         */
+        AdviceItem: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * Category
+             * @default general
+             * @enum {string}
+             */
+            category: "diet" | "rest" | "hydration" | "red_flag" | "follow_up" | "general";
+            /**
+             * Source Segment Ids
+             * @default []
+             */
+            source_segment_ids: number[];
+            /** Source */
+            source?: string | null;
+        };
         /** Assessment */
         Assessment: {
             /** Provisional Diagnosis */
@@ -417,6 +467,8 @@ export interface components {
             days?: number | null;
             /** Instruction Local */
             instruction_local?: string | null;
+            /** Source */
+            source?: string | null;
         };
         /** CareCard */
         CareCard: {
@@ -445,6 +497,11 @@ export interface components {
             red_flags: string[];
             /** Follow Up */
             follow_up?: string | null;
+            /**
+             * Doctor Entered
+             * @default []
+             */
+            doctor_entered: string[];
         };
         /** CareCardPatch */
         CareCardPatch: {
@@ -537,8 +594,6 @@ export interface components {
         DemoScript: {
             /** Id */
             id: string;
-            /** Patient Name */
-            patient_name: string | null;
             /** Language */
             language: string | null;
             /** Segment Count */
@@ -606,6 +661,37 @@ export interface components {
              */
             is_suggestion: boolean;
         };
+        /**
+         * ManualEntry
+         * @description A doctor-entered value with fixed ``doctor_manual`` provenance.
+         */
+        ManualEntry: {
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "note" | "care_card";
+            /** Field Path */
+            field_path: string;
+            /** Value */
+            value: unknown;
+        };
+        /** ManualEntryResponse */
+        ManualEntryResponse: {
+            note: components["schemas"]["SoapNote"] | null;
+            /** Note Version */
+            note_version: number | null;
+            care_card: components["schemas"]["CareCard"] | null;
+            /** Care Card Version */
+            care_card_version: number | null;
+            /** Flags */
+            flags: components["schemas"]["SafetyFlag"][];
+            /**
+             * Care Card Synced
+             * @default false
+             */
+            care_card_synced: boolean;
+        };
         /** Medicine */
         Medicine: {
             /** Id */
@@ -646,6 +732,23 @@ export interface components {
             previous: string;
             /** Final */
             final: string;
+        };
+        /**
+         * MissingField
+         * @description An empty clinical field the doctor can fill during review.
+         */
+        MissingField: {
+            /** Path */
+            path: string;
+            /** Label */
+            label: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "note" | "care_card";
         };
         /** NotePatch */
         NotePatch: {
@@ -698,18 +801,24 @@ export interface components {
             /** Name */
             name: string;
             /** Age Years */
-            age_years: number;
+            age_years?: number | null;
             /** Weight Kg */
-            weight_kg: number;
+            weight_kg?: number | null;
             /** Sex */
-            sex: string;
+            sex?: string | null;
             /** Phone */
-            phone: string;
+            phone?: string | null;
             /** Preferred Language */
             preferred_language: string;
-            /** Allergies */
+            /**
+             * Allergies
+             * @default []
+             */
             allergies: string[];
-            /** Active Medicines */
+            /**
+             * Active Medicines
+             * @default []
+             */
             active_medicines: string[];
             /** Is Synthetic */
             is_synthetic: boolean;
@@ -731,10 +840,15 @@ export interface components {
             /** Follow Up */
             follow_up?: string | null;
             /**
+             * Follow Up Source Segment Ids
+             * @default []
+             */
+            follow_up_source_segment_ids: number[];
+            /**
              * Advice
              * @default []
              */
-            advice: string[];
+            advice: components["schemas"]["AdviceItem"][];
         };
         /** ReviewResponse */
         ReviewResponse: {
@@ -750,6 +864,11 @@ export interface components {
             flags: components["schemas"]["SafetyFlag"][];
             /** Segments */
             segments: components["schemas"]["Segment"][];
+            /**
+             * Missing Fields
+             * @default []
+             */
+            missing_fields: components["schemas"]["MissingField"][];
         };
         /** SafetyFlag */
         SafetyFlag: {
@@ -823,6 +942,11 @@ export interface components {
              * @default []
              */
             missing_fields: string[];
+            /**
+             * Doctor Entered
+             * @default []
+             */
+            doctor_entered: string[];
         };
         /** Subjective */
         Subjective: {
@@ -849,6 +973,8 @@ export interface components {
              * @default []
              */
             source_segment_ids: number[];
+            /** Source */
+            source?: string | null;
         };
         /**
          * TranscriptPaste
@@ -886,11 +1012,13 @@ export interface components {
              * @default []
              */
             source_segment_ids: number[];
+            /** Source */
+            source?: string | null;
         };
         /** WhatsAppText */
         WhatsAppText: {
             /** Phone */
-            phone: string;
+            phone: string | null;
             /** Text */
             text: string;
         };
@@ -1060,7 +1188,10 @@ export interface operations {
     };
     end_consultation_api_consultations__consultation_id__end_post: {
         parameters: {
-            query?: never;
+            query?: {
+                diarize?: boolean;
+                doctor_speaker?: string | null;
+            };
             header?: never;
             path: {
                 consultation_id: number;
@@ -1306,6 +1437,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CareCardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manual_entry_api_consultations__consultation_id__manual_entry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                consultation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualEntryResponse"];
                 };
             };
             /** @description Validation Error */

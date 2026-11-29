@@ -250,7 +250,7 @@ export function Consultation() {
           </div>
           <span className="chip chip-neutral">Socket: {socketStatus}</span>
         </div>
-        <canvas className="waveform" ref={canvasRef} style={{ marginTop: 16 }} aria-label={recording ? "Live audio waveform" : "Demo audio waveform"} />
+        <canvas className="equalizer" ref={canvasRef} style={{ marginTop: 16 }} aria-label={recording ? "Live audio equalizer" : "Demo audio equalizer"} />
         <div className="btn-row" style={{ marginTop: 16 }}>
           {!ended && !consultation?.demo_script_id && !recording && (
             <button className="btn btn-primary" onClick={startMic}>

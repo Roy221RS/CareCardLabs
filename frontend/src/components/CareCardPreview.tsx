@@ -8,6 +8,7 @@ function Timing({ item }: { item: CareCard["medicine_schedule"][number] }) {
     item.afternoon && { icon: Sunset, label: "Afternoon" },
     item.night && { icon: Moon, label: "Night" },
   ].filter(Boolean) as { icon: typeof Sun; label: string }[];
+  const hasTiming = slots.length > 0 || Boolean(item.food) || item.days != null;
   return (
     <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
       {slots.map(({ icon: Icon, label }) => (
@@ -21,6 +22,7 @@ function Timing({ item }: { item: CareCard["medicine_schedule"][number] }) {
         </span>
       )}
       {item.days ? <span className="chip chip-neutral">{item.days} days</span> : null}
+      {!hasTiming && <span className="chip chip-neutral">Not stated</span>}
     </span>
   );
 }
@@ -44,7 +46,11 @@ export function CareCardPreview({ card }: { card: CareCard | null }) {
             {card.medicine_schedule.length === 0 && <p className="card__body">Not stated</p>}
             {card.medicine_schedule.map((item) => (
               <div className="card" key={item.medicine_id} style={{ padding: 12 }}>
-                <strong>{item.name_local}</strong>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <strong>{item.name_local}</strong>
+                  {item.source === "doctor_command" && <span className="chip chip-review">Doctor added</span>}
+                  {item.source === "doctor_manual" && <span className="chip chip-approved">Doctor entered</span>}
+                </div>
                 <div style={{ marginTop: 8 }}>
                   <Timing item={item} />
                 </div>
@@ -66,20 +72,30 @@ export function CareCardPreview({ card }: { card: CareCard | null }) {
             {card.diet.length === 0 && !card.rest && !card.hydration && <li className="card__body">Not stated</li>}
           </ul>
         </section>
-        {card.red_flags.length > 0 && (
-          <section className="card--cream card" style={{ padding: 12 }}>
-            <p className="row" style={{ gap: 6, fontWeight: 700 }}>
-              <AlertTriangle size={14} aria-hidden="true" /> Red flags
-            </p>
-            <ul className="stack" style={{ gap: 6, marginTop: 8 }}>
-              {card.red_flags.map((line, index) => <li key={`flag-${index}`}>{line}</li>)}
-            </ul>
-          </section>
-        )}
-        {card.follow_up && (
+        <section className={card.red_flags.length > 0 ? "card--cream card" : undefined} style={card.red_flags.length > 0 ? { padding: 12 } : undefined}>
+          <p className="row" style={{ gap: 6, fontWeight: 700 }}>
+            <AlertTriangle size={14} aria-hidden="true" /> Red flags
+          </p>
+          <ul className="stack" style={{ gap: 6, marginTop: 8 }}>
+            {card.red_flags.length > 0
+              ? card.red_flags.map((line, index) => <li key={`flag-${index}`}>{line}</li>)
+              : <li className="card__body">Not stated</li>}
+          </ul>
+        </section>
+        <section>
+          <p className="eyebrow">Follow-up</p>
+          <p style={{ marginTop: 6 }}>{card.follow_up || "Not stated"}</p>
+        </section>
+        {card.doctor_entered.length > 0 && (
           <section>
-            <p className="eyebrow">Follow-up</p>
-            <p style={{ marginTop: 6 }}>{card.follow_up}</p>
+            <p className="eyebrow">Doctor entered</p>
+            <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+              {card.doctor_entered.map((path) => (
+                <span className="chip chip-approved" key={path}>
+                  {path.replaceAll("_", " ")}
+                </span>
+              ))}
+            </div>
           </section>
         )}
       </div>

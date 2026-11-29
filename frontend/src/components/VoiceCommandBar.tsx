@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, Mic, X } from "lucide-react";
 import { useApp } from "../app/AppContext";
-import { describeCommand, parseVoiceCommand, type VoiceCommand } from "../voice/commands";
+import { describeAction, parseCommand, type VoiceAction } from "../voice/commands";
 
 type SpeechResultLike = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type RecognitionLike = {
@@ -26,35 +26,36 @@ function getRecognition(): RecognitionLike | null {
 export function VoiceCommandBar({
   onCommand,
   disabled = false,
+  recording = false,
   placeholder = "Type a command and press Enter, e.g. next issue",
 }: {
-  onCommand: (command: VoiceCommand) => void;
+  onCommand: (action: VoiceAction) => void;
   disabled?: boolean;
+  recording?: boolean;
   placeholder?: string;
 }) {
   const { notify } = useApp();
   const [text, setText] = useState("");
-  const [pending, setPending] = useState<VoiceCommand | null>(null);
+  const [pending, setPending] = useState<VoiceAction | null>(null);
   const [listening, setListening] = useState(false);
   const recognition = useRef<RecognitionLike | null>(null);
 
-  const apply = (command: VoiceCommand) => {
-    onCommand(command);
+  const apply = (action: VoiceAction) => {
+    onCommand(action);
     setPending(null);
   };
 
   const parse = () => {
-    const command = parseVoiceCommand(text);
-    if (!command) {
+    if (recording) {
+      notify("Voice commands are unavailable while recording");
+      return;
+    }
+    const action = parseCommand(text, { recording });
+    if (!action) {
       notify("Command not recognised — try the hint beside an action");
       return;
     }
-    if (command.kind === "confirm") {
-      if (pending) apply(pending);
-      else onCommand(command);
-      return;
-    }
-    setPending(command);
+    setPending(action);
     setText("");
   };
 
@@ -110,7 +111,7 @@ export function VoiceCommandBar({
       </div>
       {pending && (
         <div className="confirm-chip" role="status" style={{ marginTop: 12 }}>
-          <span>{describeCommand(pending)}</span>
+          <span>{describeAction(pending)}</span>
           <button className="btn btn-primary" style={{ minHeight: 36, padding: "0 14px" }} onClick={() => apply(pending)}>
             <Check size={14} aria-hidden="true" /> Confirm
           </button>

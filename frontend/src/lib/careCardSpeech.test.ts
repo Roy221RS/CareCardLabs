@@ -18,6 +18,7 @@ describe("care card fallback speech", () => {
       hydration: null,
       red_flags: [],
       follow_up: null,
+      doctor_entered: [],
     });
     expect(text).toBe("नमस्ते");
   });

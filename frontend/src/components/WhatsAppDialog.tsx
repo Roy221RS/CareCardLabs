@@ -21,7 +21,7 @@ export function WhatsAppDialog({
     api.whatsappText(careCardId)
       .then((result) => {
         if (!active) return;
-        setPhone(result.phone);
+        setPhone(result.phone ?? "");
         setMessage(result.text);
       })
       .catch((reason: unknown) => {
