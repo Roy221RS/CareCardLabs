@@ -9,6 +9,8 @@ import type {
   ManualEntryResponse,
   NoteResponse,
   Patient,
+  PatientCreate,
+  PatientUpdate,
   ReviewResponse,
   SafetyFlag,
   Segment,
@@ -54,6 +56,9 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const api = {
   patients: () => request<Patient[]>("/patients"),
   patient: (id: number) => request<Patient>(`/patients/${id}`),
+  createPatient: (payload: PatientCreate) => request<Patient>("/patients", json("POST", payload)),
+  updatePatient: (id: number, payload: PatientUpdate) =>
+    request<Patient>(`/patients/${id}`, json("PATCH", payload)),
   demoScripts: () => request<DemoScript[]>("/demo/scripts"),
   consultations: () => request<Consultation[]>("/consultations"),
   clinicalNotes: () => request<ClinicalNoteSummary[]>("/clinical-notes"),

@@ -25,7 +25,7 @@ from typing import Any, Literal
 import httpx
 
 from app.config import settings
-from app.providers.base import STTSegment
+from app.providers.models import STTSegment
 
 logger = logging.getLogger(__name__)
 

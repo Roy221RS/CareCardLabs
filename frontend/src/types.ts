@@ -11,10 +11,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Patients */
+        /**
+         * List Patients
+         * @description Only doctor-entered records appear in the pick list.
+         *
+         *     Legacy demo rows remain in the database so earlier consultations keep
+         *     their patient context, but they are no longer presented as choices.
+         */
         get: operations["list_patients_api_patients_get"];
         put?: never;
-        post?: never;
+        /** Create Patient */
+        post: operations["create_patient_api_patients_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -35,7 +42,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Patient */
+        patch: operations["update_patient_api_patients__patient_id__patch"];
         trace?: never;
     };
     "/api/consultations": {
@@ -805,11 +813,14 @@ export interface components {
             /** Weight Kg */
             weight_kg?: number | null;
             /** Sex */
-            sex?: string | null;
+            sex?: ("male" | "female" | "other") | null;
             /** Phone */
             phone?: string | null;
-            /** Preferred Language */
-            preferred_language: string;
+            /**
+             * Preferred Language
+             * @enum {string}
+             */
+            preferred_language: "hi" | "kn" | "en";
             /**
              * Allergies
              * @default []
@@ -822,6 +833,65 @@ export interface components {
             active_medicines: string[];
             /** Is Synthetic */
             is_synthetic: boolean;
+            /**
+             * Is Demo
+             * @default false
+             */
+            is_demo: boolean;
+        };
+        /**
+         * PatientCreate
+         * @description Doctor-entered patient. Clinical facts are never inferred or invented.
+         */
+        PatientCreate: {
+            /** Name */
+            name: string;
+            /** Age Years */
+            age_years?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Sex */
+            sex?: ("male" | "female" | "other") | null;
+            /** Phone */
+            phone?: string | null;
+            /**
+             * Preferred Language
+             * @default en
+             * @enum {string}
+             */
+            preferred_language: "hi" | "kn" | "en";
+            /**
+             * Allergies
+             * @default []
+             */
+            allergies: string[];
+            /**
+             * Active Medicines
+             * @default []
+             */
+            active_medicines: string[];
+        };
+        /**
+         * PatientUpdate
+         * @description Partial patient edit; server-owned flags can never be changed here.
+         */
+        PatientUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Age Years */
+            age_years?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Sex */
+            sex?: ("male" | "female" | "other") | null;
+            /** Phone */
+            phone?: string | null;
+            /** Preferred Language */
+            preferred_language?: ("hi" | "kn" | "en") | null;
+            /** Allergies */
+            allergies?: string[] | null;
+            /** Active Medicines */
+            active_medicines?: string[] | null;
         };
         /** Plan */
         Plan: {
@@ -1051,6 +1121,39 @@ export interface operations {
             };
         };
     };
+    create_patient_api_patients_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Patient"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_patient_api_patients__patient_id__get: {
         parameters: {
             query?: never;
@@ -1061,6 +1164,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Patient"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_patient_api_patients__patient_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatientUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

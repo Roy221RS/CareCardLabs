@@ -1,16 +1,11 @@
-"""One neutral demo patient — no fabricated clinical facts.
+"""Neutral patient values for offline tests — never inserted at startup.
 
-The API still needs a patient row for the offline demo flow, but that row is
-an intentionally empty placeholder. Age, weight, sex, allergies and active
-medicines are ``None``/empty, so no invented clinical data can reach a report,
-a safety check or an LLM prompt.
+The API used to seed a placeholder patient so the demo had something to
+select. Patients are now entered in the UI, so this module only supplies a
+clinical-neutral fixture for unit tests that need a Patient object.
 """
 
 from __future__ import annotations
-
-from sqlmodel import Session, select
-
-from app.models import Patient
 
 NEUTRAL_PATIENT: dict = {
     "name": "Patient",
@@ -23,12 +18,3 @@ NEUTRAL_PATIENT: dict = {
     "active_medicines": [],
     "is_synthetic": True,
 }
-
-
-def seed_patients(session: Session) -> int:
-    """Seed the empty placeholder once when the patient table is empty."""
-    if session.exec(select(Patient)).first() is not None:
-        return 0
-    session.add(Patient(**NEUTRAL_PATIENT))
-    session.commit()
-    return 1

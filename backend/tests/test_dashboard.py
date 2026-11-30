@@ -28,11 +28,11 @@ def _cleanup_dashboard_rows(consultation_id: int) -> None:
         session.commit()
 
 
-def test_consultations_and_clinical_notes_lists() -> None:
+def test_consultations_and_clinical_notes_lists(patient_id: int) -> None:
     with TestClient(app) as client:
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1},
+            json={"patient_id": patient_id},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]
@@ -72,7 +72,7 @@ def test_consultations_and_clinical_notes_lists() -> None:
                 for item in note_rows
                 if item["consultation_id"] == consultation_id
             )
-            assert row["patient_id"] == 1
+            assert row["patient_id"] == patient_id
             assert row["note_version"] == 2
             assert row["note_status"] == "draft"
             assert row["care_card_version"] == 3
@@ -82,11 +82,11 @@ def test_consultations_and_clinical_notes_lists() -> None:
             _cleanup_dashboard_rows(consultation_id)
 
 
-def test_clinical_notes_list_is_empty_without_notes() -> None:
+def test_clinical_notes_list_is_empty_without_notes(patient_id: int) -> None:
     with TestClient(app) as client:
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1},
+            json={"patient_id": patient_id},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]

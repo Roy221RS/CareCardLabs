@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 from app.config import settings
 from app.models import TranscriptSegment
 from app.pipeline.stt_audio_store import build_full_audio
-from app.providers.base import STTSegment
+from app.providers.models import STTSegment
 from app.providers.stt_sarvam import SarvamBatchSTT
 
 logger = logging.getLogger(__name__)

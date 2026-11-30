@@ -13,7 +13,7 @@ export function useStartConsultation(defaultScriptId: string | null = null) {
 
   const requestStart = (selected: Patient | null, selectedScript: DemoScript | null = null) => {
     if (!selected) {
-      notify("Pick a synthetic patient first");
+      notify("Pick or add a patient first");
       return;
     }
     setPatient(selected);

@@ -3,20 +3,11 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Literal, Protocol
-
-from pydantic import BaseModel
+from typing import Any, Protocol
 
 from app.config import settings
 
-
-class STTSegment(BaseModel):
-    speaker: Literal["doctor", "patient", "unknown"]
-    text: str
-    language: Literal["hi", "kn", "en", "mixed"]
-    confidence: float
-    start_ms: int
-    end_ms: int
+from .models import STTSegment
 
 
 class STTProvider(Protocol):

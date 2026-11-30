@@ -209,7 +209,7 @@ export function Overview() {
               <label htmlFor="demo-patient">Patient</label>
               <select id="demo-patient" value={selectedPatient?.id ?? ""} onChange={(event) => setPatientId(Number(event.target.value))}>
                 {patientList.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-                {patientList.length === 0 && <option value="">No synthetic patients loaded</option>}
+                {patientList.length === 0 && <option value="">No patients yet — add one on the Patients screen</option>}
               </select>
             </div>
             <label className="toggle">

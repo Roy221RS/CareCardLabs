@@ -1,21 +1,26 @@
-import { ArrowRight, Pill, ShieldAlert } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Pencil, Pill, Plus, ShieldAlert } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useApp } from "../app/AppContext";
 import { useStartConsultation } from "../app/useStartConsultation";
 import { ConsentDialog } from "../components/ConsentDialog";
+import { PatientFormDialog } from "../components/PatientFormDialog";
 import { VoiceCommandBar } from "../components/VoiceCommandBar";
 import { VoiceHint } from "../components/VoiceHint";
 import { initials, languageLabel } from "../lib/status";
+import type { Patient } from "../lib/api-types";
 import type { VoiceAction } from "../voice/commands";
 
 export function Patients() {
-  const { search, settings } = useApp();
+  const { search, settings, notify } = useApp();
   const [params, setParams] = useSearchParams();
   const patients = useAsync(() => api.patients(), []);
   const scripts = useAsync(() => api.demoScripts(), []);
   const start = useStartConsultation(settings.defaultScriptId);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const rows = patients.data ?? [];
   const filtered = rows.filter((patient) => {
     const needle = search.trim().toLowerCase();
@@ -24,6 +29,23 @@ export function Patients() {
   const selectedId = Number(params.get("patient"));
   const selected = rows.find((patient) => patient.id === selectedId) ?? null;
   const script = (scripts.data ?? []).find((item) => item.id === settings.defaultScriptId) ?? null;
+
+  const openNew = () => {
+    setEditingPatient(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (patient: Patient) => {
+    setEditingPatient(patient);
+    setFormOpen(true);
+  };
+
+  const handleSaved = (patient: Patient) => {
+    setFormOpen(false);
+    patients.reload();
+    setParams({ patient: String(patient.id) });
+    notify(editingPatient ? "Patient updated" : "Patient added");
+  };
 
   const handleCommand = (action: VoiceAction) => {
     if (action.type === "start_consultation") {
@@ -37,10 +59,15 @@ export function Patients() {
       <header className="page-head">
         <div>
           <p className="eyebrow">Patient list</p>
-          <h1 style={{ marginTop: 6 }}>Synthetic patients</h1>
-          <p className="lede">Every record here is generated for the demo. Pick a patient to see their summary.</p>
+          <h1 style={{ marginTop: 6 }}>Patients</h1>
+          <p className="lede">Add the patient before starting a consultation. Blank clinical fields stay “Not stated” — nothing is inferred.</p>
         </div>
-        <span className="chip chip-synthetic">{rows.length} records</span>
+        <div className="row">
+          <span className="chip chip-synthetic">{rows.length} records</span>
+          <button className="btn btn-primary" onClick={openNew}>
+            <Plus size={15} aria-hidden="true" /> Add patient
+          </button>
+        </div>
       </header>
 
       {patients.loading && (
@@ -60,10 +87,27 @@ export function Patients() {
           >
             <div className="row-between">
               <span className="avatar">{initials(patient.name)}</span>
-              <span className="chip chip-synthetic">Synthetic patient</span>
+              <div className="row">
+                <span className="chip chip-synthetic">Local record</span>
+                <button
+                  className="icon-button"
+                  aria-label={`Edit ${patient.name}`}
+                  title="Edit patient"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openEdit(patient);
+                  }}
+                >
+                  <Pencil size={14} />
+                </button>
+              </div>
             </div>
             <h2 className="card__title" style={{ marginTop: 16 }}>{patient.name}</h2>
-            <p className="card__body">{patient.age_years} years · {patient.weight_kg} kg · {languageLabel(patient.preferred_language)}</p>
+            <p className="card__body">
+              {patient.age_years != null ? `${patient.age_years} years` : "Age not stated"} ·{" "}
+              {patient.weight_kg != null ? `${patient.weight_kg} kg` : "Weight not stated"} ·{" "}
+              {languageLabel(patient.preferred_language)}
+            </p>
             <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
               <span className="chip chip-review">
                 <ShieldAlert size={12} aria-hidden="true" />
@@ -92,7 +136,9 @@ export function Patients() {
         ))}
       </div>
       {!patients.loading && filtered.length === 0 && (
-        <p className="card card__body">{rows.length === 0 ? "No synthetic patients loaded." : "No patients match this search."}</p>
+        <div className="card card__body">
+          {rows.length === 0 ? "No patients yet — add one to begin." : "No patients match this search."}
+        </div>
       )}
 
       <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation, demo mode" />
@@ -103,6 +149,14 @@ export function Patients() {
         onAccept={start.accept}
         onCancel={start.cancel}
       />
+      {formOpen && (
+        <PatientFormDialog
+          key={editingPatient?.id ?? "new"}
+          patient={editingPatient}
+          onClose={() => setFormOpen(false)}
+          onSaved={handleSaved}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import type { components } from "../types";
 
 export type Patient = components["schemas"]["Patient"];
+export type PatientCreate = components["schemas"]["PatientCreate"];
+export type PatientUpdate = components["schemas"]["PatientUpdate"];
 export type Consultation = components["schemas"]["Consultation"];
 export type ClinicalNoteSummary = components["schemas"]["ClinicalNoteSummary"];
 export type DemoScript = components["schemas"]["DemoScript"];

@@ -114,7 +114,7 @@ def test_demo_consultation_flow(demo_env: None) -> None:
 
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1, "demo_script_id": "test_fever"},
+            json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]
@@ -267,10 +267,18 @@ def extractor_env(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> tuple:
     return calls, state
 
 
+def _new_patient_id(client: TestClient) -> int:
+    response = client.post(
+        "/api/patients", json={"name": "Flow Patient", "preferred_language": "en"}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
 def _ended_demo_consultation(client: TestClient) -> int:
     created = client.post(
         "/api/consultations",
-        json={"patient_id": 1, "demo_script_id": "test_fever"},
+        json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
     )
     consultation_id = created.json()["id"]
     client.post(f"/api/consultations/{consultation_id}/consent")
@@ -405,7 +413,7 @@ def test_review_contract_and_correction_confirmation(extractor_env: tuple) -> No
 
         review = client.get(f"/api/consultations/{consultation_id}/review").json()
         assert review["consultation"]["status"] == "generated"
-        assert review["patient"]["name"] == "Patient"
+        assert review["patient"]["name"] == "Flow Patient"
         assert review["patient"]["allergies"] == []
         assert review["patient"]["active_medicines"] == []
         assert len(review["segments"]) == 3
@@ -549,7 +557,7 @@ def stt_env(monkeypatch: pytest.MonkeyPatch) -> list:
 
 def _live_consultation(client: TestClient) -> int:
     consultation_id = client.post(
-        "/api/consultations", json={"patient_id": 1}
+        "/api/consultations", json={"patient_id": _new_patient_id(client)}
     ).json()["id"]
     client.post(f"/api/consultations/{consultation_id}/consent")
     return consultation_id
@@ -629,7 +637,7 @@ def test_live_audio_requires_provider_and_consent(
         assert "use demo mode or paste transcript" in response.json()["detail"]
 
         no_consent = client.post(
-            "/api/consultations", json={"patient_id": 1}
+            "/api/consultations", json={"patient_id": _new_patient_id(client)}
         ).json()["id"]
         assert client.post(
             f"/api/consultations/{no_consent}/transcript/paste",
@@ -920,7 +928,7 @@ def test_full_flow_for_each_demo_script(
     with TestClient(app) as client:
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1, "demo_script_id": script_id},
+            json={"patient_id": _new_patient_id(client), "demo_script_id": script_id},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]
@@ -968,7 +976,8 @@ def test_error_mapping(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> None:
         assert client.get(f"/api/consultations/{missing}/review").status_code == 404
 
         consultation_id = client.post(
-            "/api/consultations", json={"patient_id": 1, "demo_script_id": "test_fever"}
+            "/api/consultations",
+            json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
         ).json()["id"]
         assert client.post(f"/api/consultations/{consultation_id}/generate", json={"care_card_language": "hi"}).status_code == 409
         assert client.post(f"/api/consultations/{consultation_id}/end").status_code == 409

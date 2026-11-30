@@ -84,9 +84,9 @@ Status: complete. Voice hint examples now use `<medicine>` / `<value>` placehold
 
 ## Phase 5 — Verification
 
-- [x] `bash scripts/generate-types.sh` completes cleanly.
-- [x] `cd backend && .venv/bin/python -m pytest -q` passes (149 tests).
-- [x] `cd frontend && npm test` passes (34 tests).
+- [x] `cd frontend && npm run gen:types` completes cleanly.
+- [x] `cd backend && .venv/bin/python -m pytest -q` passes (155 tests).
+- [x] `cd frontend && npm test -- --run` passes (36 tests).
 - [x] `cd frontend && npm run build` passes.
 - [x] No-key demo flow works end to end:
   create → consent → demo replay → end → generate → review → manual entry → resolve flags → approve → audio / WhatsApp / print.
@@ -99,9 +99,26 @@ Status: complete. Voice hint examples now use `<medicine>` / `<value>` placehold
 - [x] No horizontal overflow at 1920, 1440, 1366, 1024, 820, 768, and 390 widths.
 
 Status: complete. Notes:
-- Backend tests now use an isolated temporary SQLite file via `CARECARD_DB_PATH`, so a developer's demo database cannot make contract tests flaky.
+- Backend tests now use an isolated temporary SQLite file via `CARECARD_DB_PATH` and an isolated audio cache via `CARECARD_AUDIO_DIR`, so a developer's demo database or old cached audio cannot make contract tests flaky.
+- `STTSegment` lives in `app/providers/models.py`; internal modules import it from there so provider-factory test stand-ins do not break lazy imports.
 - The no-key audio endpoint returns `503 TTS unavailable — browser voice can be used`; the review UI falls back to browser speech. WhatsApp text and print actions unlock only after approval.
 - Browser verification used headless Chromium with CDP console capture and viewport overflow checks on both dev and Docker URLs.
+
+### Patient records (no seeded demo patient)
+
+- `POST /api/patients` and `PATCH /api/patients/{id}` create and edit doctor-entered records. `name` and `preferred_language` are the only required values; age, weight, sex, phone, allergies and active medicines stay null/empty unless entered.
+- `PatientCreate`/`PatientUpdate` are generated into `frontend/src/types.ts`; `frontend/src/types.ts` is never hand-edited.
+- `is_synthetic` and `is_demo` are server-owned. Clients cannot mark a record as real or as a legacy demo row.
+- Startup no longer seeds a placeholder patient. Rows from earlier demo builds are marked `is_demo` by a SQLite column migration, hidden from `GET /api/patients`, and remain readable by id for existing consultations.
+- The Patients screen has Add/Edit forms with chip inputs for allergies and active medicines, an empty state, and search. Starting a consultation uses the selected doctor-entered patient.
+- Consent, safety checks, care-card generation, WhatsApp text and audit rows all continue to use the selected patient record; no names or clinical facts are invented.
+
+### Verified provider setup (final)
+
+- Repo-root `.env` is configured for `LLM_PROVIDER=gemini` with `GEMINI_MODEL=gemini-3.5-flash-lite`, blank `GEMINI_BASE_URL`, `TTS_PROVIDER=sarvam`, and `SARVAM_TTS_MODEL=bulbul:v3`; both API keys are supplied locally and the file is gitignored.
+- `docker-compose.yml` forwards Gemini variables (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE_URL`, `GEMINI_TIMEOUT`) and Sarvam TTS variables (`SARVAM_TTS_MODEL`, `SARVAM_TTS_SPEAKER`, `SARVAM_TTS_PACE`) to the backend.
+- End-to-end UI check passed: demo consultation → Gemini note/card generation → review and approval → Sarvam TTS audio playback.
+- Final regression: backend pytest 155 passed, frontend tests 36 passed, frontend build passed, `docker compose config --quiet` passed, and headless browser checks found no console errors or horizontal overflow on ports 3000 and 5173.
 
 ## Decision resolved
 
