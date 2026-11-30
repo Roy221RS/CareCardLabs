@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+
 import type { DemoScript, Patient } from "../lib/api-types";
 
 export function ConsentDialog({
@@ -14,7 +16,7 @@ export function ConsentDialog({
   onCancel: () => void;
 }) {
   if (!patient) return null;
-  return (
+  return createPortal(
     <div className="modal-backdrop" role="presentation" onMouseDown={onCancel}>
       <section
         className="modal"
@@ -49,6 +51,7 @@ export function ConsentDialog({
           </button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

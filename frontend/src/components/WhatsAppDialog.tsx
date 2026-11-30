@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink } from "lucide-react";
 import { api } from "../api/client";
 import { buildWhatsAppUrl } from "../lib/whatsapp";
@@ -33,7 +34,7 @@ export function WhatsAppDialog({
   }, [careCardId]);
 
   const href = message ? buildWhatsAppUrl(phone, message) : "#";
-  return (
+  return createPortal(
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
         className="modal"
@@ -72,6 +73,7 @@ export function WhatsAppDialog({
           <button className="btn btn-secondary" onClick={onClose}>Close</button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

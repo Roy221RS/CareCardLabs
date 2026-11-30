@@ -248,7 +248,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .enter-once { position: relative; }
-.enter-once > *:not(.workspace-ground) { position: relative; z-index: 1; }
+.enter-once > *:not(.workspace-ground):not(.modal-backdrop) { position: relative; z-index: 1; }
 .workspace-ground {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
   border-radius: 0; opacity: .6;
