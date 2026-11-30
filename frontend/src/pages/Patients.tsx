@@ -7,11 +7,8 @@ import { useApp } from "../app/AppContext";
 import { useStartConsultation } from "../app/useStartConsultation";
 import { ConsentDialog } from "../components/ConsentDialog";
 import { PatientFormDialog } from "../components/PatientFormDialog";
-import { VoiceCommandBar } from "../components/VoiceCommandBar";
-import { VoiceHint } from "../components/VoiceHint";
 import { initials, languageLabel } from "../lib/status";
 import type { Patient } from "../lib/api-types";
-import type { VoiceAction } from "../voice/commands";
 
 export function Patients() {
   const { search, settings, notify } = useApp();
@@ -45,13 +42,6 @@ export function Patients() {
     patients.reload();
     setParams({ patient: String(patient.id) });
     notify(editingPatient ? "Patient updated" : "Patient added");
-  };
-
-  const handleCommand = (action: VoiceAction) => {
-    if (action.type === "start_consultation") {
-      const wantsDemo = /demo/i.test(action.utterance);
-      start.requestStart(selected, wantsDemo ? (scripts.data ?? [])[0] ?? null : script);
-    }
   };
 
   return (
@@ -119,7 +109,7 @@ export function Patients() {
               </span>
             </div>
             <div className="card__footer">
-              <VoiceHint command="start consultation" />
+              <span aria-hidden="true" />
               <button
                 className="arrow-disc"
                 aria-label={`Start consultation for ${patient.name}`}
@@ -141,7 +131,6 @@ export function Patients() {
         </div>
       )}
 
-      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation, demo mode" />
       <ConsentDialog
         patient={start.patient}
         script={start.script}

@@ -20,6 +20,13 @@ _FIXTURE_PATH = (
     / "fixtures"
     / "extraction_hinglish_fever_penicillin.json"
 )
+_FIXTURES = {
+    "hinglish_fever_penicillin": _FIXTURE_PATH,
+    "hinglish_complete_soap": _FIXTURE_PATH.parent
+    / "extraction_hinglish_complete_soap.json",
+    "kanglish_complete_soap": _FIXTURE_PATH.parent
+    / "extraction_kanglish_complete_soap.json",
+}
 
 _OTHER_SOAPS: dict[str, dict[str, Any]] = {
     "kanglish_child_fever": {
@@ -283,6 +290,88 @@ _WORDING: dict[str, dict[str, dict[str, Any]]] = {
             "instructions": {"med1": "After food."},
         },
     },
+    "hinglish_complete_soap": {
+        "hi": {
+            "advice": {
+                "adv_diet": "हल्का, गरम भोजन करें और मसालेदार भोजन से बचें।",
+                "adv_rest": "तीन दिन तक आराम करें।",
+                "adv_hydration": "दिन में पर्याप्त पानी पिएँ।",
+                "adv_red_flag": "अगर सांस लेने में कठिनाई हो या बुखार 103 से ऊपर जाए तो तुरंत आएँ।",
+                "adv_follow_up": "तीन दिन बाद फ़ॉलो-अप के लिए वापस आएँ।",
+            },
+            "instructions": {
+                "med_azithral": "भोजन के बाद लें।",
+                "med_dolo": "भोजन के बाद लें।",
+            },
+        },
+        "kn": {
+            "advice": {
+                "adv_diet": "ಮೃದುವಾದ ಬಿಸಿ ಆಹಾರ ತಿನ್ನಿರಿ, ಮಸಾಲೆಯುಕ್ತ ಆಹಾರ ತಪ್ಪಿಸಿರಿ.",
+                "adv_rest": "ಮೂರು ದಿನ ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
+                "adv_hydration": "ದಿನಕ್ಕೆ ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
+                "adv_red_flag": "ಉಸಿರಾಟದ ತೊಂದರೆ ಅಥವಾ 103 ಕ್ಕಿಂತ ಹೆಚ್ಚು ಜ್ವರ ಬಂದರೆ ತಕ್ಷಣ ಬನ್ನಿ.",
+                "adv_follow_up": "ಮೂರು ದಿನಗಳ ನಂತರ ಫಾಲೋ-ಅಪ್‍ಗೆ ಬನ್ನಿ.",
+            },
+            "instructions": {
+                "med_azithral": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.",
+                "med_dolo": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.",
+            },
+        },
+        "en": {
+            "advice": {
+                "adv_diet": "Eat soft, warm food and avoid spicy food for three days.",
+                "adv_rest": "Rest for three days.",
+                "adv_hydration": "Drink plenty of water during the day.",
+                "adv_red_flag": "Come immediately if you have trouble breathing or fever above 103.",
+                "adv_follow_up": "Come back after three days for follow-up.",
+            },
+            "instructions": {
+                "med_azithral": "After food.",
+                "med_dolo": "After food.",
+            },
+        },
+    },
+    "kanglish_complete_soap": {
+        "hi": {
+            "advice": {
+                "adv_diet": "नरम भोजन करें, मसालेदार भोजन से बचें और दिन में पर्याप्त पानी पिएँ।",
+                "adv_rest": "तीन दिन तक आराम करें।",
+                "adv_hydration": "दिन में पर्याप्त पानी पिएँ।",
+                "adv_red_flag": "अगर बुखार 103 से ऊपर जाए या सांस लेने में कठिनाई हो तो तुरंत आएँ।",
+                "adv_follow_up": "तीन दिन बाद फ़ॉलो-अप के लिए वापस आएँ।",
+            },
+            "instructions": {
+                "med_telma": "सुबह, भोजन के बाद लें।",
+                "med_dolo": "भोजन के बाद लें।",
+            },
+        },
+        "kn": {
+            "advice": {
+                "adv_diet": "ಮೃದುವಾದ ಆಹಾರ ತಿನ್ನಿರಿ, ಮಸಾಲೆಯುಕ್ತ ಆಹಾರ ತಪ್ಪಿಸಿರಿ ಮತ್ತು ದಿನಕ್ಕೆ ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
+                "adv_rest": "ಮೂರು ದಿನ ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
+                "adv_hydration": "ದಿನಕ್ಕೆ ಸಾಕಷ್ಟು ನೀರು ಕುಡಿಯಿರಿ.",
+                "adv_red_flag": "ಜ್ವರ 103 ಕ್ಕಿಂತ ಹೆಚ್ಚಾದರೆ ಅಥವಾ ಉಸಿರಾಟದ ತೊಂದರೆಯಾದರೆ ತಕ್ಷಣ ಬನ್ನಿ.",
+                "adv_follow_up": "ಮೂರು ದಿನಗಳ ನಂತರ ಫಾಲೋ-ಅಪ್‍ಗೆ ಬನ್ನಿ.",
+            },
+            "instructions": {
+                "med_telma": "ಬೆಳಿಗ್ಗೆ, ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.",
+                "med_dolo": "ಊಟದ ನಂತರ ತೆಗೆದುಕೊಳ್ಳಿ.",
+            },
+        },
+        "en": {
+            "advice": {
+                "adv_diet": "Eat a soft diet, avoid spicy food, and drink plenty of water during the day.",
+                "adv_rest": "Rest for three days.",
+                "adv_hydration": "Drink plenty of water during the day.",
+                "adv_red_flag": "Come immediately if fever goes above 103 or you have trouble breathing.",
+                "adv_follow_up": "Come back after three days for follow-up.",
+            },
+            "instructions": {
+                "med_telma": "In the morning, after food.",
+                "med_dolo": "After food.",
+            },
+        },
+    },
 }
 
 _DEFAULT_WORDING: dict[str, Any] = {"advice": {}, "instructions": {}}
@@ -323,12 +412,14 @@ def _remap_sources(
         hint = str(node["text"])
     elif node.get("provisional_diagnosis"):
         hint = str(node["provisional_diagnosis"])
+    elif node.get("follow_up"):
+        hint = str(node["follow_up"])
     elif node.get("chief_complaint"):
         hint = str(node["chief_complaint"])
 
     result: dict[str, Any] = {}
     for key, value in node.items():
-        if key == "source_segment_ids":
+        if key in {"source_segment_ids", "follow_up_source_segment_ids"}:
             result[key] = _ids_for(hint or "", segments)
         else:
             result[key] = _remap_sources(value, segments, hint)
@@ -341,6 +432,10 @@ def _infer_script_id(payload: dict[str, Any]) -> str | None:
     text = " ".join(
         str(segment.get("clean_text") or "") for segment in payload.get("segments", [])
     ).lower()
+    if "azithral 500" in text:
+        return "hinglish_complete_soap"
+    if "telma 40" in text:
+        return "kanglish_complete_soap"
     if "augmentin" in text:
         return "hinglish_fever_penicillin"
     if "magu" in text:
@@ -368,8 +463,9 @@ class MockLLM:
             return _wording(script_id, str(user_payload.get("language") or "en"))
 
         segments = list(user_payload.get("segments") or [])
-        if script_id == "hinglish_fever_penicillin" and _FIXTURE_PATH.is_file():
-            template = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
+        fixture_path = _FIXTURES.get(script_id or "")
+        if fixture_path is not None and fixture_path.is_file():
+            template = json.loads(fixture_path.read_text(encoding="utf-8"))
         else:
             template = _OTHER_SOAPS.get(script_id or "", _EMPTY_SOAP)
         return _remap_sources(copy.deepcopy(template), segments)

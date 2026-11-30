@@ -1,0 +1,91 @@
+{
+  "id": "hinglish_complete_soap",
+  "display_name": "Complete SOAP Hinglish",
+  "language": "hi",
+  "segments": [
+    {
+      "speaker": "patient",
+      "text": "Doctor, mujhe teen din se fever aur body pain hai, aur gale mein dard bhi hai.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Koi purani bimari? Allergy? Aur temperature aur BP kitna tha?",
+      "language": "mixed",
+      "confidence": 0.96,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "Mujhe penicillin se allergy hai. Kabhi BP ki bimari nahi thi. Kal raat temperature 101 tha, BP 120/80 tha.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Throat red aur tonsils swollen hain. Ye viral fever with throat infection hai.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "doctor",
+      "text": "CBC aur rapid strep test karwao.",
+      "language": "mixed",
+      "confidence": 0.93,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Azithral 500, one tablet once daily after food for five days.",
+      "language": "en",
+      "confidence": 0.94,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "doctor",
+      "text": "Dolo 650, one tablet thrice daily after food for three days.",
+      "language": "en",
+      "confidence": 0.95,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "doctor",
+      "text": "Halka garam khana khao, masaledar food avoid karo, aur din mein plenty paani piyo.",
+      "language": "mixed",
+      "confidence": 0.92,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Teen din tak rest karo.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 1400
+    },
+    {
+      "speaker": "doctor",
+      "text": "Agar saans lene mein dikkat ho ya fever 103 se upar jaye toh turant aana.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Teen din baad follow-up ke liye wapas aana.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "Samajh gaya, thank you doctor.",
+      "language": "mixed",
+      "confidence": 0.9,
+      "delay_ms": 1400
+    }
+  ]
+}
