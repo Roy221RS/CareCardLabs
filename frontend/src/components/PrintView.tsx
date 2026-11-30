@@ -37,7 +37,7 @@ export function PrintView({
   return (
     <>
       <article className="print-view" data-active={mode === "emr" ? "true" : "false"} aria-hidden={mode !== "emr"}>
-        <p className="eyebrow">CareCardLabs · EMR export</p>
+        <p className="eyebrow">TriageLabs · EMR export</p>
         <h1>Patient consultation record</h1>
         <p style={{ marginTop: 8 }}>
           {patient.name} · {valueOrNotStated(patient.age_years)} years · {valueOrNotStated(patient.weight_kg)} kg · {languageLabel(patient.preferred_language)}
@@ -117,7 +117,7 @@ export function PrintView({
       </article>
 
       <article className="print-view" data-active={mode === "card" ? "true" : "false"} aria-hidden={mode !== "card"}>
-        <p className="eyebrow">CareCardLabs · patient care card</p>
+        <p className="eyebrow">TriageLabs · patient care card</p>
         <h1 className="care-card-print">{card?.greeting ?? "Patient instructions"}</h1>
         <p style={{ marginTop: 8 }}>{patient.name} · {languageLabel(card?.language ?? patient.preferred_language)}</p>
         <h2>Medicines</h2>

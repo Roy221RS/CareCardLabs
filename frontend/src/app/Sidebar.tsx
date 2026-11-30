@@ -23,7 +23,7 @@ export function Sidebar() {
         {open ? <X size={20} /> : <Menu size={20} />}
       </button>
       <aside className={`rail${open ? " rail--open" : ""}`} aria-label="Main navigation">
-        <div className="rail__mark" aria-hidden="true">CC</div>
+        <div className="rail__mark" aria-hidden="true">TL</div>
         <nav className="rail__nav">
           {items.map(({ to, label, icon: Icon }) => (
             <NavLink

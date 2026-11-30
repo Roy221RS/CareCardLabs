@@ -8,6 +8,7 @@ import { AudioPlayer } from "../components/AudioPlayer";
 import { CareCardPreview } from "../components/CareCardPreview";
 import { LanguagePicker, type CardLanguage } from "../components/LanguagePicker";
 import { LiveTranscript } from "../components/LiveTranscript";
+import { medicineDraft, type MedicineDraft } from "../components/MedicineTable";
 import { PrintView, type PrintMode } from "../components/PrintView";
 import { SafetyPanel } from "../components/SafetyPanel";
 import { SoapEditor } from "../components/SoapEditor";
@@ -19,24 +20,6 @@ import type { ManualEntry, Medicine, ReviewResponse, SafetyFlag, SoapNote } from
 import { sourceSegmentIds } from "../lib/sourceHighlight";
 import type { VoiceAction } from "../voice/commands";
 import { MissingFieldsPanel } from "../components/MissingFieldsPanel";
-
-type MedicineDraft = {
-  brand: string;
-  dose: string;
-  frequency: string;
-  timing: string;
-  duration: string;
-};
-
-function draftFrom(medicine: Medicine): MedicineDraft {
-  return {
-    brand: medicine.brand,
-    dose: medicine.dose ?? "",
-    frequency: medicine.frequency ?? "",
-    timing: medicine.timing ?? "",
-    duration: medicine.duration ?? "",
-  };
-}
 
 function flagMessage(flag: SafetyFlag): string {
   return flag.message || "Medicine name unclear. Confirm or edit the medicine.";
@@ -79,9 +62,20 @@ export function Review() {
     }
   }, [consultationId, settings.defaultLanguage]);
 
+  const cancelEdit = useCallback(() => setEditing(null), []);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") cancelEdit();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing, cancelEdit]);
 
   const consultation = data?.consultation ?? null;
   const patient = data?.patient ?? null;
@@ -204,7 +198,7 @@ export function Review() {
 
   const openEditor = (medicine: Medicine) => {
     setEditing(medicine);
-    setDraft(draftFrom(medicine));
+    setDraft(medicineDraft(medicine));
   };
 
   const saveEdit = async () => {
@@ -475,6 +469,11 @@ export function Review() {
                 onEditMedicine={openEditor}
                 onRemoveMedicine={(medicine) => void removeMedicine(medicine)}
                 readOnly={approved}
+                editingMedicineId={editing?.id ?? null}
+                medicineDraft={editing ? draft : null}
+                onMedicineDraftChange={setDraft}
+                onSaveMedicineEdit={() => void saveEdit()}
+                onCancelMedicineEdit={cancelEdit}
               />
             ) : (
               <p className="card__body">No note generated yet.</p>
@@ -573,37 +572,6 @@ export function Review() {
                 {reopening ? "Reopening…" : "Reopen for editing"}
               </button>
               <button className="btn btn-secondary" onClick={() => setReopenOpen(false)}>Keep locked</button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {editing && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={() => setEditing(null)}>
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="medicine-title"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <p className="eyebrow">Edit medicine</p>
-            <h2 id="medicine-title" className="modal__title" style={{ marginTop: 8 }}>{editing.brand}</h2>
-            <div className="grid grid-2" style={{ marginTop: 16 }}>
-              {(Object.keys(draft) as (keyof MedicineDraft)[]).map((field) => (
-                <div className="field" key={field}>
-                  <label htmlFor={`edit-${field}`}>{field}</label>
-                  <input
-                    id={`edit-${field}`}
-                    value={draft[field]}
-                    onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="btn-row" style={{ marginTop: 20 }}>
-              <button className="btn btn-primary" onClick={() => void saveEdit()}>Save edit</button>
-              <button className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
             </div>
           </section>
         </div>

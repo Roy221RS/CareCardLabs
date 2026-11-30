@@ -5,7 +5,7 @@ export type Settings = {
   preferBrowserTts: boolean;
 };
 
-const KEY = "carecardlabs.settings.v1";
+const KEY = "triagelabs.settings.v1";
 
 export const defaultSettings: Settings = {
   defaultLanguage: "hi",

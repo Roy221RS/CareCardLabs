@@ -352,6 +352,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .medicine-table th { color: var(--muted); font-weight: 600; }
 .medicine-table button { border: 0; background: transparent; color: var(--accent); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
 .medicine-table button:hover { background: var(--accent-soft); }
+.medicine-editor {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--accent-soft);
+  border-radius: var(--r-md);
+  background: #f8fbfb;
+  box-shadow: 0 6px 18px rgba(18, 17, 26, 0.08);
+}
+.medicine-editor .eyebrow { margin: 0; }
+.medicine-editor .field input { min-height: 38px; padding: 8px 10px; }
+.medicine-editor .btn { min-height: 36px; padding: 8px 12px; font-size: 12px; }
+.medicine-editor .btn-primary { background: var(--accent); color: var(--accent-ink); }
+.medicine-editor .btn-secondary { background: var(--panel); border-color: var(--divider); color: var(--ink); }
 
 .phone-preview {
   width: min(100%, 320px);

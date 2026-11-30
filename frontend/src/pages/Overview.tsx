@@ -8,11 +8,8 @@ import { useStartConsultation } from "../app/useStartConsultation";
 import { ConsentDialog } from "../components/ConsentDialog";
 import { LanguagePicker, type CardLanguage } from "../components/LanguagePicker";
 import { StatusChip } from "../components/StatusChip";
-import { VoiceCommandBar } from "../components/VoiceCommandBar";
-import { VoiceHint } from "../components/VoiceHint";
 import type { DemoScript } from "../lib/api-types";
 import { formatDateTime } from "../lib/status";
-import type { VoiceAction } from "../voice/commands";
 
 export function Overview() {
   const { settings, updateSettings, notify } = useApp();
@@ -65,16 +62,6 @@ export function Overview() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [demoMode, selectedScript, selectedPatient, notify, start]);
 
-  const handleCommand = (action: VoiceAction) => {
-    if (action.type === "start_consultation") {
-      const wantsDemo = /demo/i.test(action.utterance);
-      if (wantsDemo) setDemoMode(true);
-      start.requestStart(selectedPatient, wantsDemo ? (scriptList[0] ?? null) : effectiveScript);
-      return;
-    }
-    notify("Use this command on the consultation or review screen");
-  };
-
   return (
     <div className="stack enter-once">
       <div className="workspace-ground" data-fx aria-hidden="true" />
@@ -118,7 +105,6 @@ export function Overview() {
               >
                 {selectedPatient ? `For ${selectedPatient.name}` : "Pick a patient"}
               </button>
-              <VoiceHint command="start consultation" />
             </div>
             <button
               className="arrow-disc"
@@ -131,7 +117,7 @@ export function Overview() {
         </section>
 
         <section className="card card--cream card--link">
-          <span className="avatar">CC</span>
+          <span className="avatar">TL</span>
           <h2 className="card__title" style={{ marginTop: 16 }}>
             {draftNote ? "Continue review" : "No note waiting"}
           </h2>
@@ -253,7 +239,6 @@ export function Overview() {
         </div>
       </section>
 
-      <VoiceCommandBar onCommand={handleCommand} placeholder="start consultation, demo mode" />
       <ConsentDialog
         patient={start.patient}
         script={start.script}

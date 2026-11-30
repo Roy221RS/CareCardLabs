@@ -11,6 +11,7 @@ import pytest
 
 from app.config import settings
 from app.pipeline.cleanup import clean_text
+from app.pipeline.missing_fields import review_worklist
 from app.pipeline.extractor import (
     _build_card,
     _days,
@@ -278,6 +279,8 @@ def test_greeting_uses_supplied_name_and_requested_language(
         ("hinglish_fever_penicillin", "hi"),
         ("kanglish_child_fever", "kn"),
         ("hinglish_duplicate_paracetamol", "hi"),
+        ("hinglish_complete_soap", "hi"),
+        ("kanglish_complete_soap", "kn"),
     ],
 )
 def test_all_demo_scripts_generate_schema_valid_output(
@@ -290,6 +293,24 @@ def test_all_demo_scripts_generate_schema_valid_output(
     SoapNote.model_validate(note.model_dump())
     assert card.medicine_schedule
     assert all(item.days is not None for item in card.medicine_schedule)
+
+
+@pytest.mark.parametrize(
+    ("script_id", "language"),
+    [
+        ("hinglish_complete_soap", "hi"),
+        ("kanglish_complete_soap", "kn"),
+    ],
+)
+def test_complete_soap_scripts_leave_no_worklist_items(
+    script_id: str, language: str
+) -> None:
+    script = _script(script_id)
+    patient = _patient()
+    note = asyncio.run(generate_soap(_segments(script), patient))
+    card = asyncio.run(generate_care_card(note, patient, language))
+
+    assert review_worklist(note, card) == []
 
 
 def test_card_remedies_require_transcript_or_manual_provenance() -> None:

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { Segment, SoapNote } from "../lib/api-types";
+import type { Medicine, Segment, SoapNote } from "../lib/api-types";
 import { sourceSegmentIds } from "../lib/sourceHighlight";
-import { MedicineTable } from "./MedicineTable";
-import type { Medicine } from "../lib/api-types";
+import { MedicineTable, type MedicineDraft } from "./MedicineTable";
 
 type Draft = {
   chief_complaint: string;
@@ -30,6 +29,11 @@ export function SoapEditor({
   onEditMedicine,
   onRemoveMedicine,
   readOnly,
+  editingMedicineId,
+  medicineDraft,
+  onMedicineDraftChange,
+  onSaveMedicineEdit,
+  onCancelMedicineEdit,
 }: {
   note: SoapNote;
   segments: Segment[];
@@ -39,6 +43,11 @@ export function SoapEditor({
   onEditMedicine: (medicine: Medicine) => void;
   onRemoveMedicine: (medicine: Medicine) => void;
   readOnly: boolean;
+  editingMedicineId: string | null;
+  medicineDraft: MedicineDraft | null;
+  onMedicineDraftChange: (draft: MedicineDraft) => void;
+  onSaveMedicineEdit: () => void;
+  onCancelMedicineEdit: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(note));
   useEffect(() => setDraft(draftFrom(note)), [note]);
@@ -144,6 +153,11 @@ export function SoapEditor({
           onEdit={onEditMedicine}
           onRemove={onRemoveMedicine}
           readOnly={readOnly}
+          editingMedicineId={editingMedicineId}
+          draft={medicineDraft}
+          onDraftChange={onMedicineDraftChange}
+          onSaveEdit={onSaveMedicineEdit}
+          onCancelEdit={onCancelMedicineEdit}
         />
         <div className="field" style={{ marginTop: 12 }}>
           <label htmlFor="soap-follow-up">Follow-up</label>

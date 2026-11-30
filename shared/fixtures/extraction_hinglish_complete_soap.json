@@ -1,0 +1,142 @@
+{
+  "subjective": {
+    "chief_complaint": "fever aur body pain",
+    "symptoms": [
+      {
+        "id": "sym_fever",
+        "name": "fever",
+        "duration": "teen din",
+        "source_segment_ids": [1]
+      },
+      {
+        "id": "sym_body_pain",
+        "name": "body pain",
+        "duration": "teen din",
+        "source_segment_ids": [1]
+      },
+      {
+        "id": "sym_throat",
+        "name": "gale mein dard",
+        "duration": "teen din",
+        "source_segment_ids": [1]
+      }
+    ],
+    "history_notes": "Penicillin se allergy hai. Kabhi BP ki bimari nahi thi."
+  },
+  "objective": {
+    "vitals": [
+      {
+        "id": "vit_temp",
+        "name": "Temperature",
+        "value": "101",
+        "unit": "°F",
+        "source_segment_ids": [3]
+      },
+      {
+        "id": "vit_bp",
+        "name": "BP",
+        "value": "120/80",
+        "unit": "mmHg",
+        "source_segment_ids": [3]
+      }
+    ],
+    "findings": [
+      {
+        "name": "Throat",
+        "finding": "red",
+        "source_segment_ids": [4]
+      },
+      {
+        "name": "Tonsils",
+        "finding": "swollen",
+        "source_segment_ids": [4]
+      }
+    ]
+  },
+  "assessment": {
+    "provisional_diagnosis": "viral fever with throat infection",
+    "icd10_suggested": {
+      "code": "B34.9",
+      "label": "Viral infection, unspecified",
+      "is_suggestion": true
+    },
+    "source_segment_ids": [4]
+  },
+  "plan": {
+    "medicines": [
+      {
+        "id": "med_azithral",
+        "brand": "Azithral 500",
+        "generic": "Azithromycin",
+        "strength": "500 mg",
+        "dose": "one tablet",
+        "frequency": "once daily",
+        "timing": "after food",
+        "duration": "five days",
+        "corrected": null,
+        "correction_confirmed": false,
+        "source_segment_ids": [6]
+      },
+      {
+        "id": "med_dolo",
+        "brand": "Dolo 650",
+        "generic": "Paracetamol",
+        "strength": "650 mg",
+        "dose": "one tablet",
+        "frequency": "thrice daily",
+        "timing": "after food",
+        "duration": "three days",
+        "corrected": null,
+        "correction_confirmed": false,
+        "source_segment_ids": [7]
+      }
+    ],
+    "lab_orders": [
+      {
+        "name": "CBC",
+        "status": "ordered",
+        "source_segment_ids": [5]
+      },
+      {
+        "name": "rapid strep test",
+        "status": "ordered",
+        "source_segment_ids": [5]
+      }
+    ],
+    "follow_up": "Teen din baad follow-up ke liye wapas aana",
+    "follow_up_source_segment_ids": [11],
+    "advice": [
+      {
+        "id": "adv_diet",
+        "text": "Halka garam khana khao, masaledar food avoid karo, aur din mein plenty paani piyo.",
+        "category": "diet",
+        "source_segment_ids": [8]
+      },
+      {
+        "id": "adv_rest",
+        "text": "Teen din tak rest karo.",
+        "category": "rest",
+        "source_segment_ids": [9]
+      },
+      {
+        "id": "adv_hydration",
+        "text": "Halka garam khana khao, masaledar food avoid karo, aur din mein plenty paani piyo.",
+        "category": "hydration",
+        "source_segment_ids": [8]
+      },
+      {
+        "id": "adv_red_flag",
+        "text": "Agar saans lene mein dikkat ho ya fever 103 se upar jaye toh turant aana.",
+        "category": "red_flag",
+        "source_segment_ids": [10]
+      },
+      {
+        "id": "adv_follow_up",
+        "text": "Teen din baad follow-up ke liye wapas aana.",
+        "category": "follow_up",
+        "source_segment_ids": [11]
+      }
+    ]
+  },
+  "missing_fields": []
+}

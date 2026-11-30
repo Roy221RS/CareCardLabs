@@ -10,7 +10,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("CareCardLabs render error", error, info);
+    console.error("TriageLabs render error", error, info);
   }
 
   render() {

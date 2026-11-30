@@ -1,0 +1,91 @@
+{
+  "id": "kanglish_complete_soap",
+  "display_name": "Complete SOAP Kanglish",
+  "language": "kn",
+  "segments": [
+    {
+      "speaker": "patient",
+      "text": "Doctor, erdu dinindala nanna head pain mattu fever idde.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Yavudhana old disease? Allergy? Temperature mattu BP enu?",
+      "language": "mixed",
+      "confidence": 0.96,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "Nange penicillin allergy idde. BP 150/90 mattu temperature 99 tha.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "doctor",
+      "text": "Throat red agide, chest clear agide. Idi viral fever with throat infection.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "CBC mattu rapid strep test madisi.",
+      "language": "mixed",
+      "confidence": 0.93,
+      "delay_ms": 1600
+    },
+    {
+      "speaker": "doctor",
+      "text": "Telma 40, one tablet once daily morning after food for 30 days.",
+      "language": "en",
+      "confidence": 0.94,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Dolo 650, one tablet thrice daily after food for three days.",
+      "language": "en",
+      "confidence": 0.95,
+      "delay_ms": 2000
+    },
+    {
+      "speaker": "doctor",
+      "text": "Soft diet tinni, spicy food avoid madi, mattu dinidaka saaku neeru kudiyi.",
+      "language": "mixed",
+      "confidence": 0.92,
+      "delay_ms": 2400
+    },
+    {
+      "speaker": "doctor",
+      "text": "Muru din rest madli.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 1400
+    },
+    {
+      "speaker": "doctor",
+      "text": "Jwara 103 kkee hodi athava usirada thondare iddre turant banni.",
+      "language": "mixed",
+      "confidence": 0.95,
+      "delay_ms": 2200
+    },
+    {
+      "speaker": "doctor",
+      "text": "Muru dinadalli follow-up ge matte banni.",
+      "language": "mixed",
+      "confidence": 0.94,
+      "delay_ms": 1800
+    },
+    {
+      "speaker": "patient",
+      "text": "Artha aaytu, dhanyavaad doctor.",
+      "language": "mixed",
+      "confidence": 0.9,
+      "delay_ms": 1400
+    }
+  ]
+}

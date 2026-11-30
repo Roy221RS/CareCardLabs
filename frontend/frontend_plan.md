@@ -1,11 +1,11 @@
-# CareCardLabs Frontend Plan
+# TriageLabs Frontend Plan
 
 Status: **planned — Member A scope**
 Source of truth: root `plan .md`
 Visual reference: `frontend/visual_ref/ref1.png`
 Full visual spec artifact: `/home/roy/.opencode/plan/visual-ref.md`
 
-This document captures the agreed frontend direction for CareCardLabs / Svara OPD Voice Co-Pilot: a five-section clinical dashboard shell with a floating dark sidebar, a real consultation workflow, a review workbench, and patient-facing outputs. It is a product UI, not a marketing site. The screen must show the real application doing real work with synthetic data only.
+This document captures the agreed frontend direction for TriageLabs / Svara OPD Voice Co-Pilot: a five-section clinical dashboard shell with a floating dark sidebar, a real consultation workflow, a review workbench, and patient-facing outputs. It is a product UI, not a marketing site. The screen must show the real application doing real work with synthetic data only.
 
 ---
 
@@ -202,7 +202,7 @@ Owns:
 - Icon-only desktop rail.
 - Five destinations with tooltips and accessible labels.
 - Active item uses teal indicator, lighter icon and `aria-current="page"`.
-- Brand mark is original to CareCardLabs; do not reuse the reference mark.
+- Brand mark is original to TriageLabs; do not reuse the reference mark.
 - Utility actions at the bottom may include Help and Settings; Settings is already one of the five destinations.
 
 ### `Topbar.tsx`
