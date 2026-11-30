@@ -1,5 +1,6 @@
 # One-command start: docker compose up --build
 # Host port 3000 serves the frontend. /api, /ws and /docs proxy to the backend.
+name: triagelabs
 services:
   backend:
     build:

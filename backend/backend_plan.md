@@ -91,7 +91,7 @@ Source: the hackathon startup instructions shared by the team. Audit as of 2026-
 
 | Requirement | Status | Notes |
 |---|---|---|
-| GitHub project is public | **Pass, but code not visible** | `github.com/Roy221RS/CareCardLabs` is Public, but `main` only has the initial README. All B work is on local branch `Roy/backend` and uncommitted; commit/push/PR is required before judges can inspect it. |
+| GitHub project is public | **Pass, but code not visible** | Repository is public, but `main` only has the initial README. All B work is on local branch `Roy/backend` and uncommitted; commit/push/PR is required before judges can inspect it. |
 | `docker-compose.yml` for one-command start | **Fail** | No `docker-compose.yml` and no `backend/Dockerfile` exist. |
 | Open a compose port and see *our app* | **Fail** | No `frontend/` directory yet; FastAPI has no `/` route, so port 8000 returns a 404 JSON response (default-server behaviour). |
 | Starts with no secret keys | **Pass (backend)** | `config.py` uses env defaults, no `.env` is required. STT returns 503 “No speech provider configured — use demo mode or paste transcript”; TTS returns 503 with browser fallback. `POST /generate` still needs C's `extractor.py`, and demo scripts return `[]` until C lands them; neither prevents startup. |

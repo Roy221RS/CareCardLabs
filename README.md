@@ -1,6 +1,6 @@
-# CareCardLabs
+# TriageLabs
 
-Bilingual OPD Voice Co-Pilot — see `new_plan.md` for the build plan and `backend/backend_plan.md` for the Member B roadmap.
+TriageLabs is a bilingual OPD voice co-pilot for doctors. See `new_plan.md` for the build plan and `backend/backend_plan.md` for the Member B roadmap.
 
 ## Run locally
 
@@ -37,6 +37,9 @@ Open `http://localhost:3000` for the OPD app. The same origin proxies `/api`,
 `/ws` and `/docs` to the backend, so no `.env` file or API keys are needed.
 Speech and TTS features return a clear "key not set" message until a provider key
 is supplied; the rest of the demo works without keys.
+
+The Compose project is named `triagelabs`, so `docker compose ps` shows
+`triagelabs-backend-1` and `triagelabs-frontend-1`.
 
 There is no seeded demo patient. Open **Patients → Add patient**, enter only the
 details you were given, then start the consultation from that card. Blank

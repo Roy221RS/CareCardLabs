@@ -146,7 +146,7 @@ export function ContextPanel() {
 
   return (
     <section aria-label="Context panel">
-      <p className="eyebrow">CareCardLabs</p>
+      <p className="eyebrow">TriageLabs</p>
       <h2 style={{ marginTop: 6, marginBottom: 24 }}>
         {location.pathname === "/patients" ? "Patient detail" : consultationMatch ? "Consultation context" : "OPD context"}
       </h2>

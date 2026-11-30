@@ -11,7 +11,7 @@ export type QueuedChunk = {
   createdAt: number;
 };
 
-interface CareCardDB extends DBSchema {
+interface TriageLabsDB extends DBSchema {
   audioChunks: {
     key: number;
     value: QueuedChunk;
@@ -19,10 +19,10 @@ interface CareCardDB extends DBSchema {
   };
 }
 
-const DB_NAME = "carecardlabs-offline";
+const DB_NAME = "triagelabs-offline";
 
 function db() {
-  return openDB<CareCardDB>(DB_NAME, 1, {
+  return openDB<TriageLabsDB>(DB_NAME, 1, {
     upgrade(database) {
       const store = database.createObjectStore("audioChunks", { keyPath: "id", autoIncrement: true });
       store.createIndex("by-consultation", "consultationId");

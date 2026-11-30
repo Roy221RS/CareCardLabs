@@ -117,7 +117,7 @@ export function Overview() {
         </section>
 
         <section className="card card--cream card--link">
-          <span className="avatar">CC</span>
+          <span className="avatar">TL</span>
           <h2 className="card__title" style={{ marginTop: 16 }}>
             {draftNote ? "Continue review" : "No note waiting"}
           </h2>
