@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
 import { api } from "../api/client";
 import type { Patient, PatientCreate } from "../lib/api-types";
@@ -128,7 +129,7 @@ export function PatientFormDialog({ patient, onClose, onSaved }: Props) {
     }
   };
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
         className="modal modal--wide"
@@ -250,6 +251,7 @@ export function PatientFormDialog({ patient, onClose, onSaved }: Props) {
           </div>
         </form>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
