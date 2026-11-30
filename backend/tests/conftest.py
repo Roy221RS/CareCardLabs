@@ -41,4 +41,11 @@ def patient_id() -> int:
 
 
 def pytest_unconfigure(config) -> None:  # noqa: ANN001, ARG001
+    # Release SQLite handles before removing the temporary directory on Windows.
+    try:
+        from app.db import engine
+
+        engine.dispose()
+    except Exception:  # pragma: no cover - best-effort cleanup only
+        pass
     _TEST_DB_DIR.cleanup()

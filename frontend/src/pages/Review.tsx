@@ -55,6 +55,8 @@ export function Review() {
   const [printMode, setPrintMode] = useState<PrintMode>("emr");
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [playSignal, setPlaySignal] = useState(0);
   const [language, setLanguage] = useState<CardLanguage>(settings.defaultLanguage);
@@ -90,6 +92,10 @@ export function Review() {
   const approved = consultation?.status === "approved";
   const approvedAt = consultation?.approved_at ?? null;
   const openFlags = flags.filter((flag) => flag.status === "open");
+  // Backend approval only rejects block/warn flags; info flags are advisory.
+  const blockingFlags = openFlags.filter(
+    (flag) => flag.severity === "block" || flag.severity === "warn",
+  );
   const unclearFlag = openFlags.find((flag) => /unclear|correction/i.test(flag.type));
 
   const focusSource = useCallback((ids: number[], _label: string) => {
@@ -138,12 +144,9 @@ export function Review() {
     if (approved) return;
     try {
       const result = await api.manualEntry(consultationId, entry);
-      setData((current) => current ? {
-        ...current,
-        note: result.note ?? current.note,
-        care_card: result.care_card ?? current.care_card,
-        flags: result.flags,
-      } : current);
+      // Re-read the review so missing_fields and any cross-field sync are fresh.
+      const refreshed = await api.review(consultationId);
+      setData(refreshed);
       notify(result.care_card_synced ? "Saved as doctor-entered and synced to the care card" : "Saved as doctor-entered");
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : "Could not save this value");
@@ -164,7 +167,7 @@ export function Review() {
   };
 
   const approve = async () => {
-    if (!data || approving || openFlags.length > 0) return;
+    if (!data || approving || blockingFlags.length > 0) return;
     setApproving(true);
     try {
       const result = await api.approve(consultationId);
@@ -178,9 +181,24 @@ export function Review() {
     }
   };
 
+  const reopen = async () => {
+    if (!approved || reopening) return;
+    setReopening(true);
+    try {
+      await api.reopen(consultationId);
+      await load();
+      setReopenOpen(false);
+      notify("Note reopened for editing");
+    } catch (reason) {
+      notify(reason instanceof Error ? reason.message : "Could not reopen this note");
+    } finally {
+      setReopening(false);
+    }
+  };
+
   const removeMedicine = async (medicine: Medicine) => {
     await patchNote("plan.medicines", { id: medicine.id }, true);
-    await patchCard(`medicine_schedule.${medicine.id}`, { medicine_id: medicine.id }, true);
+    await patchCard("medicine_schedule", { medicine_id: medicine.id }, true);
     notify(`${medicine.brand} removed`);
   };
 
@@ -200,6 +218,8 @@ export function Review() {
       duration: draft.duration || null,
     };
     await patchNote(`plan.medicines.${editing.id}`, updated);
+    const days = Number.parseInt(draft.duration, 10);
+    await patchCard(`medicine_schedule.${editing.id}.days`, Number.isFinite(days) ? days : null);
     setEditing(null);
   };
 
@@ -306,11 +326,11 @@ export function Review() {
         return;
       case "open_approval":
         if (approved) notify("This note is already approved");
-        else if (openFlags.length) notify(`${openFlags.length} issues must be resolved first`);
+        else if (blockingFlags.length) notify(`${blockingFlags.length} issues must be resolved first`);
         else setApproveOpen(true);
         return;
       case "acknowledge": {
-        if (openFlags[0]) await resolve(openFlags[0], "acknowledged", "Acknowledged by doctor command");
+        if (blockingFlags[0]) await resolve(blockingFlags[0], "acknowledged", "Acknowledged by doctor command");
         else notify("No open issues");
         return;
       }
@@ -373,6 +393,11 @@ export function Review() {
         <div className="row">
           <StatusChip status={consultation?.status ?? "generated"} />
           {approved && <span className="chip chip-approved"><CheckCircle2 size={12} aria-hidden="true" /> Read only</span>}
+          {approved && (
+            <button className="btn btn-secondary btn-small" onClick={() => setReopenOpen(true)}>
+              Reopen for editing
+            </button>
+          )}
         </div>
       </header>
 
@@ -496,7 +521,7 @@ export function Review() {
       </section>
 
       <ApproveBar
-        openCount={openFlags.length}
+        openCount={blockingFlags.length}
         approvedAt={approvedAt}
         onApprove={() => setApproveOpen(true)}
         onPrintEmr={() => print("emr")}
@@ -527,6 +552,28 @@ export function Review() {
               <button className="btn btn-secondary" onClick={() => setApproveOpen(false)}>Keep reviewing</button>
             </div>
             <p className="field__hint" style={{ marginTop: 12 }}>Voice “approve” only opens this dialog.</p>
+          </section>
+        </div>
+      )}
+
+      {reopenOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setReopenOpen(false)}>
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reopen-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <p className="eyebrow">Edit approved note</p>
+            <h2 id="reopen-title" className="modal__title" style={{ marginTop: 8 }}>Reopen for editing?</h2>
+            <p className="lede">This unlocks the note, care card, missing fields, and SOAP editor. The change is recorded in the audit log; approve again when finished.</p>
+            <div className="btn-row" style={{ marginTop: 20 }}>
+              <button className="btn btn-primary" onClick={() => void reopen()} disabled={reopening}>
+                {reopening ? "Reopening…" : "Reopen for editing"}
+              </button>
+              <button className="btn btn-secondary" onClick={() => setReopenOpen(false)}>Keep locked</button>
+            </div>
           </section>
         </div>
       )}

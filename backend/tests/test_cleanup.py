@@ -26,6 +26,11 @@ def test_clean_text_removes_only_fillers(raw: str, expected: str) -> None:
     assert clean_text(raw, "mixed") == expected
 
 
+def test_clean_text_normalizes_safe_asr_artifacts() -> None:
+    assert clean_text("Hello, Doc.", "en") == "Hello, doctor."
+    assert clean_text("Okay, dhanyawad.", "mixed") == "Okay, dhanyavaad."
+
+
 def test_clean_text_preserves_raw_input() -> None:
     raw = "umm Dolo 650"
     assert raw == "umm Dolo 650"

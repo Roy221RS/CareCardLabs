@@ -16,6 +16,7 @@ import type {
   Segment,
   WhatsAppText,
 } from "../lib/api-types";
+import { audioExtension, normalizeAudioMime } from "../audio/mime";
 
 export class ApiError extends Error {
   status: number;
@@ -80,8 +81,9 @@ export const api = {
   uploadAudio: (id: number, seq: number, blob: Blob, mime = blob.type || "audio/webm") => {
     const body = new FormData();
     body.append("seq", String(seq));
-    body.append("mime", mime);
-    body.append("audio", blob, `chunk-${seq}.webm`);
+    const cleanMime = normalizeAudioMime(mime);
+    body.append("mime", cleanMime);
+    body.append("audio", blob, `chunk-${seq}.${audioExtension(cleanMime)}`);
     return request<Segment[]>(`/consultations/${id}/audio`, { method: "POST", body });
   },
 
@@ -95,6 +97,7 @@ export const api = {
   resolveFlag: (id: number, action: "resolved" | "acknowledged", note?: string) =>
     request<SafetyFlag>(`/flags/${id}/resolve`, json("POST", { action, note: note ?? null })),
   approve: (id: number) => request<{ status: string; approved_at: string }>(`/consultations/${id}/approve`, json("POST")),
+  reopen: (id: number) => request<{ status: string; approved_at: string | null }>(`/consultations/${id}/reopen`, json("POST")),
   manualEntry: (id: number, body: ManualEntry) =>
     request<ManualEntryResponse>(`/consultations/${id}/manual-entry`, json("POST", body)),
   whatsappText: (careCardId: number) => request<WhatsAppText>(`/care-cards/${careCardId}/whatsapp-text`),

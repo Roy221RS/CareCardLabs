@@ -18,7 +18,7 @@ function manualValue(field: MissingField, raw: string): unknown {
   const text = raw.trim();
   if (!text) return null;
 
-  if (field.kind === "string" || field.kind === "string_list") return text;
+  if (field.kind === "string") return text;
 
   if (/^[\[{]/.test(text)) {
     try {
@@ -27,6 +27,8 @@ function manualValue(field: MissingField, raw: string): unknown {
       // Fall through to the plain-text builders below.
     }
   }
+
+  if (field.kind === "string_list") return text;
 
   switch (field.kind) {
     case "symptom_list":

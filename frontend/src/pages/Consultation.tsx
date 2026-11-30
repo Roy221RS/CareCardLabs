@@ -8,7 +8,8 @@ import { LanguagePicker, type CardLanguage } from "../components/LanguagePicker"
 import { LiveTranscript } from "../components/LiveTranscript";
 import { StatusChip } from "../components/StatusChip";
 import { TagSidePanel, type TranscriptTag } from "../components/TagSidePanel";
-import { clearChunks, enqueueChunk, flushChunks } from "../audio/offlineQueue";
+import { normalizeAudioMime } from "../audio/mime";
+import { clearChunks, enqueueChunk, flushChunks, purgeStaleChunks } from "../audio/offlineQueue";
 import { startRecorder, type RecorderHandle } from "../audio/recorder";
 import { startDemoWaveform, startWaveform as drawWaveform } from "../audio/waveform";
 import type { Consultation, Segment } from "../lib/api-types";
@@ -45,6 +46,7 @@ export function Consultation() {
   const [generationError, setGenerationError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stopWaveform = useRef<(() => void) | null>(null);
+  const nextChunkSeq = useRef(1);
   const review = useAsync(() => api.review(consultationId), [consultationId]);
   const scripts = useAsync(() => api.demoScripts(), []);
   const script = (scripts.data ?? []).find((item) => item.id === consultation?.demo_script_id) ?? null;
@@ -56,6 +58,12 @@ export function Consultation() {
     setLanguage((review.data.consultation.care_card_language as CardLanguage) ?? settings.defaultLanguage);
     if (review.data.consultation.status === "consent_pending") setConsentOpen(true);
   }, [review.data, settings.defaultLanguage]);
+
+  useEffect(() => {
+    if (!Number.isFinite(consultationId)) return;
+    nextChunkSeq.current = 1;
+    void purgeStaleChunks(consultationId);
+  }, [consultationId]);
 
   useEffect(() => {
     if (!consultation || consultation.status !== "recording") return;
@@ -109,6 +117,7 @@ export function Consultation() {
   const flush = useCallback(async () => {
     if (!navigator.onLine) return;
     try {
+      await purgeStaleChunks(consultationId);
       const sent = await flushChunks(consultationId, (seq, blob, mime) => api.uploadAudio(consultationId, seq, blob, mime));
       if (sent > 0) setBanner(`${sent} saved audio chunk${sent === 1 ? "" : "s"} uploaded`);
     } catch {
@@ -141,8 +150,9 @@ export function Consultation() {
     try {
       await flush();
       const handle = await startRecorder((blob, seq) => {
-        void uploadChunk(seq, blob, blob.type || "audio/webm");
-      });
+        nextChunkSeq.current = Math.max(nextChunkSeq.current, seq + 1);
+        return uploadChunk(seq, blob, normalizeAudioMime(blob.type));
+      }, 5000, nextChunkSeq.current);
       setRecorder(handle);
       setRecording(true);
       setBanner(null);
@@ -151,17 +161,18 @@ export function Consultation() {
     }
   };
 
-  const stopMic = () => {
-    recorder?.stop();
+  const stopMic = async () => {
+    const current = recorder;
     setRecorder(null);
     setRecording(false);
     stopWaveform.current?.();
+    await current?.stop();
   };
 
   const endConsultation = async () => {
-    stopMic();
+    await stopMic();
     try {
-      const updated = await api.end(consultationId);
+      const updated = await api.end(consultationId, { diarize: true });
       setConsultation(updated);
       setBanner(null);
     } catch (reason) {

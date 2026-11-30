@@ -7,7 +7,7 @@ Source of truth:
 - FastAPI OpenAPI: `http://localhost:8000/openapi.json`
 - Voice parser README: `frontend/src/voice/README.md`
 
-Current implementation commit: `4146445` on branch `Adi/ai_voice`.
+Contract source: the current working tree plus the generated `frontend/src/types.ts`. Regenerate with `cd frontend && npm run gen:types`.
 
 ---
 
@@ -15,9 +15,9 @@ Current implementation commit: `4146445` on branch `Adi/ai_voice`.
 
 - Backend API base: `http://localhost:8000/api`
 - WebSocket base: `ws://localhost:8000/ws`
-- CORS currently allows only `http://localhost:5173`. If the frontend runs on port `3000`, add that origin to `backend/app/main.py` before testing.
+- Dev server (`5173`) and preview server (`3000`) proxy `/api` and `/ws` to `http://localhost:8000`; CORS allows `http://localhost:5173`. Docker serves the frontend on `3000` and proxies through nginx, so no CORS change is needed.
 - Backend runs in mock mode with no API keys. `.env` is gitignored; never commit or print keys.
-- The only seeded patient is neutral: `id: 1`, `name: "Patient"`, with clinical fields `null`/empty.
+- Startup seeds no patients. Patients are entered in the UI; `GET /api/patients` lists only doctor-entered records (`is_demo = false`). Any legacy fixture row is clinical-neutral and hidden from the pick list.
 - Do not hardcode patient names, allergies, medicines, vitals, diagnoses, or remedies in the UI.
 - Missing clinical values render as `null`, `[]`, or `"Not stated"`.
 - Every medicine, vital, and advice item must carry provenance. Manual values use `source: "doctor_manual"`.
@@ -58,7 +58,7 @@ cd backend && python -m pytest
 cd frontend && npm test
 ```
 
-Frontend tests require the Vitest scaffold, which is not present yet. The voice parser tests need no backend or API keys.
+The Vitest scaffold is present (`npm test` runs 36 tests). Voice parser tests need no backend or API keys.
 
 ---
 
@@ -75,22 +75,25 @@ GET /api/demo/scripts
 POST /api/consultations
 { "patient_id": 1, "demo_script_id": "hinglish_fever_penicillin" }
 
-// 4. Open WebSocket BEFORE consent/replay
-ws://localhost:8000/ws/consultations/{consultationId}/transcript
-
-// 5. Consent
+// 4. Consent (consultation status becomes "recording")
 POST /api/consultations/{consultationId}/consent
+
+// 5. Open WebSocket AFTER consent, before replay/audio
+ws://localhost:8000/ws/consultations/{consultationId}/transcript
 
 // 6a. Live audio chunks while recording
 POST /api/consultations/{consultationId}/audio
 multipart: seq, audio, mime?
+// The browser recorder uploads PCM WAV chunks. They merge losslessly for
+// batch diarization; codec parameters are stripped from any MIME type.
 
 // 6b. Or typed/dictated transcript fallback
 POST /api/consultations/{consultationId}/transcript/paste
 { "text": "Doctor: ...\nPatient: ..." }
 
-// 7. End consultation
-POST /api/consultations/{consultationId}/end?diarize=false
+// 7. End consultation. The UI sends diarize=true; a batch job relabels and
+// splits mixed speaker turns before SOAP generation.
+POST /api/consultations/{consultationId}/end?diarize=true
 
 // 8. Generate notes + care card. Language is mandatory.
 POST /api/consultations/{consultationId}/generate
@@ -122,7 +125,7 @@ Notes:
 
 | Method | Path | Body | Purpose |
 |---|---|---|---|
-| `GET` | `/api/patients` | — | List patients. Currently one neutral patient. |
+| `GET` | `/api/patients` | — | List doctor-entered patients. Startup seeds none. |
 | `GET` | `/api/patients/{patient_id}` | — | One patient. |
 | `GET` | `/api/demo/scripts` | — | Available demo script IDs and segment counts. |
 
@@ -132,7 +135,7 @@ Notes:
 |---|---|---|---|
 | `POST` | `/api/consultations` | `{ patient_id, demo_script_id? }` | Create consultation. |
 | `POST` | `/api/consultations/{id}/consent` | — | Start recording. |
-| `POST` | `/api/consultations/{id}/end` | query: `diarize?`, `doctor_speaker?` | End consultation. |
+| `POST` | `/api/consultations/{id}/end` | query: `diarize?`, `doctor_speaker?` | End consultation. `diarize=true` runs batch speaker diarization and splits mixed turns. |
 | `POST` | `/api/consultations/{id}/audio` | multipart: `seq`, `audio`, `mime?` | Live STT chunk ingest. |
 | `POST` | `/api/consultations/{id}/transcript/paste` | `{ text }` | Typed/dictated transcript fallback. |
 | `PATCH` | `/api/segments/{segment_id}` | `{ speaker?, text?, doctor_fixed? }` | Doctor correction. Allowed speakers: `doctor`, `patient`, `unknown`. |
@@ -147,7 +150,8 @@ Notes:
 | `PATCH` | `/api/care-cards/{card_id}` | `{ content_json? }` or `{ field_path, value, remove? }` | Edit card. |
 | `POST` | `/api/consultations/{id}/manual-entry` | `{ target, field_path, value }` | Fill an empty field with explicit provenance. |
 | `POST` | `/api/flags/{flag_id}/resolve` | `{ action, note? }` | Resolve or acknowledge a safety flag. |
-| `POST` | `/api/consultations/{id}/approve` | — | Final approval. Fails while flags are open. |
+| `POST` | `/api/consultations/{id}/approve` | — | Final approval. Fails while `block`/`warn` flags are open; `info` flags are advisory. |
+| `POST` | `/api/consultations/{id}/reopen` | — | Explicitly unlock an approved note/card for further edits. Audited. |
 
 ### Outputs
 
@@ -173,6 +177,8 @@ Expected messages:
 { "type": "status", "status": "recording" }
 ```
 
+Live sessions emit `{"type":"status","status":"live"}` instead; demo replay uses `recording`, then `ended`.
+
 ```json
 {
   "type": "segment",
@@ -197,6 +203,8 @@ Expected messages:
 ```
 
 Low-confidence segments may arrive with `flagged: true` and a tag of kind `unclear_audio`. The doctor can fix them with `PATCH /api/segments/{segment_id}`. Changing `speaker` or `text` sets `doctor_fixed: true`, making the segment usable for extraction.
+
+Speaker inference rule: any turn containing `doctor` or `doc` is treated as the patient addressing the doctor. Batch diarization uses the same rule to pick the doctor speaker ID; ambiguous turns stay `unknown` until the doctor relabels them.
 
 ---
 
@@ -341,6 +349,8 @@ Action mapping:
 | `409` on `/approve` | Open flags still exist. Resolve/acknowledge first. |
 | `409` on `/care-cards/{id}/audio` | Card not approved yet. |
 | `503` on `/audio` | No STT provider configured; use demo mode or paste transcript. |
+| `502` on `/audio` with `Invalid file type` | Stale chunk with codec-suffixed MIME; stale browser chunks are discarded on load. |
+| Transcript still shows `unknown` speakers | Batch diarization needs `SARVAM_API_KEY`, WAV chunks, and `diarize=true` on `/end`. The doctor can still relabel turns with `PATCH /api/segments/{id}`. |
 | `404` | Missing patient, consultation, note, card, segment, or flag. |
 | `422` | Invalid body or field path. |
 

@@ -1,5 +1,7 @@
 import { openDB, type DBSchema } from "idb";
 
+import { normalizeAudioMime } from "./mime";
+
 export type QueuedChunk = {
   id?: number;
   consultationId: number;
@@ -30,7 +32,25 @@ function db() {
 
 export async function enqueueChunk(chunk: Omit<QueuedChunk, "id" | "createdAt">): Promise<void> {
   const database = await db();
-  await database.add("audioChunks", { ...chunk, createdAt: Date.now() });
+  await database.add("audioChunks", {
+    ...chunk,
+    mime: normalizeAudioMime(chunk.mime),
+    createdAt: Date.now(),
+  });
+}
+
+/** Remove chunks saved before MIME normalization (they carry codec parameters). */
+export async function purgeStaleChunks(consultationId: number): Promise<number> {
+  const database = await db();
+  const chunks = await database.getAllFromIndex("audioChunks", "by-consultation", consultationId);
+  let removed = 0;
+  for (const chunk of chunks) {
+    if (chunk.id !== undefined && normalizeAudioMime(chunk.mime) !== chunk.mime) {
+      await database.delete("audioChunks", chunk.id);
+      removed += 1;
+    }
+  }
+  return removed;
 }
 
 export async function queuedChunks(consultationId: number): Promise<QueuedChunk[]> {

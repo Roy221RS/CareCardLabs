@@ -7,6 +7,8 @@ services:
       dockerfile: Dockerfile
     expose:
       - "8000"
+    volumes:
+      - carecard-data:/app/data
     environment:
       STT_PROVIDER: ${STT_PROVIDER:-mock}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
@@ -25,6 +27,7 @@ services:
 
       # Sarvam
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_DIARIZE_ON_END: ${SARVAM_DIARIZE_ON_END:-1}
       SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-bulbul:v3}
       SARVAM_TTS_SPEAKER: ${SARVAM_TTS_SPEAKER:-}
       SARVAM_TTS_PACE: ${SARVAM_TTS_PACE:-0.9}
@@ -42,3 +45,6 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  carecard-data:
