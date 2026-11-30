@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any, Literal
 
@@ -11,6 +12,41 @@ from pydantic import BaseModel, ConfigDict, field_validator
 # real, but they are not spoken in the transcript, so they must not be treated
 # as unsourced extractions.
 DOCTOR_MANUAL_SOURCE = "doctor_manual"
+
+PatientLanguage = Literal["hi", "kn", "en"]
+PatientSex = Literal["male", "female", "other"]
+
+
+def _clean_string_list(values: list[str] | None) -> list[str]:
+    cleaned: list[str] = []
+    for value in values or []:
+        item = value.strip()
+        if item and item not in cleaned:
+            cleaned.append(item)
+    return cleaned
+
+
+def _validate_phone(value: str | None) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    digits = cleaned.replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+    if not re.fullmatch(r"\+?\d{7,15}", digits):
+        raise ValueError("Use a fictional phone number such as +91 90000 00001")
+    return cleaned
+
+
+def _validate_string_list(value: list[str] | None) -> list[str] | None:
+    if value is None:
+        return None
+    cleaned = _clean_string_list(value)
+    if len(cleaned) > 20:
+        raise ValueError("Use 20 items or fewer")
+    if any(len(item) > 120 for item in cleaned):
+        raise ValueError("Each item must be 120 characters or fewer")
+    return cleaned
 
 
 class Patient(BaseModel):
@@ -22,12 +58,109 @@ class Patient(BaseModel):
     name: str
     age_years: int | None = None
     weight_kg: float | None = None
-    sex: str | None = None
+    sex: PatientSex | None = None
     phone: str | None = None
-    preferred_language: str
+    preferred_language: PatientLanguage
     allergies: list[str] = []
     active_medicines: list[str] = []
     is_synthetic: bool
+    is_demo: bool = False
+
+
+class PatientCreate(BaseModel):
+    """Doctor-entered patient. Clinical facts are never inferred or invented."""
+
+    name: str
+    age_years: int | None = None
+    weight_kg: float | None = None
+    sex: PatientSex | None = None
+    phone: str | None = None
+    preferred_language: PatientLanguage = "en"
+    allergies: list[str] = []
+    active_medicines: list[str] = []
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Name is required")
+        if len(cleaned) > 120:
+            raise ValueError("Name must be 120 characters or fewer")
+        return cleaned
+
+    @field_validator("age_years")
+    @classmethod
+    def _age_range(cls, value: int | None) -> int | None:
+        if value is not None and not 0 <= value <= 120:
+            raise ValueError("Age must be between 0 and 120")
+        return value
+
+    @field_validator("weight_kg")
+    @classmethod
+    def _weight_range(cls, value: float | None) -> float | None:
+        if value is not None and not 0 < value <= 300:
+            raise ValueError("Weight must be between 0 and 300 kg")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone_value(cls, value: str | None) -> str | None:
+        return _validate_phone(value)
+
+    @field_validator("allergies", "active_medicines")
+    @classmethod
+    def _clean_lists(cls, value: list[str]) -> list[str]:
+        return _validate_string_list(value) or []
+
+
+class PatientUpdate(BaseModel):
+    """Partial patient edit; server-owned flags can never be changed here."""
+
+    name: str | None = None
+    age_years: int | None = None
+    weight_kg: float | None = None
+    sex: PatientSex | None = None
+    phone: str | None = None
+    preferred_language: PatientLanguage | None = None
+    allergies: list[str] | None = None
+    active_medicines: list[str] | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Name cannot be blank")
+        if len(cleaned) > 120:
+            raise ValueError("Name must be 120 characters or fewer")
+        return cleaned
+
+    @field_validator("age_years")
+    @classmethod
+    def _age_range(cls, value: int | None) -> int | None:
+        if value is not None and not 0 <= value <= 120:
+            raise ValueError("Age must be between 0 and 120")
+        return value
+
+    @field_validator("weight_kg")
+    @classmethod
+    def _weight_range(cls, value: float | None) -> float | None:
+        if value is not None and not 0 < value <= 300:
+            raise ValueError("Weight must be between 0 and 300 kg")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def _phone_value(cls, value: str | None) -> str | None:
+        return _validate_phone(value)
+
+    @field_validator("allergies", "active_medicines")
+    @classmethod
+    def _clean_lists(cls, value: list[str] | None) -> list[str] | None:
+        return _validate_string_list(value)
 
 
 class Consultation(BaseModel):

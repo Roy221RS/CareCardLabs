@@ -55,6 +55,14 @@ export function SoapEditor({
     </button>
   );
 
+  const provenance = (ids: number[], source: string | null | undefined, label: string) => {
+    if (source === "doctor_manual") {
+      return <span className="chip chip-approved">Doctor entered</span>;
+    }
+    if (ids.length > 0) return sourceButton(ids, label);
+    return <span className="chip chip-review">Unsourced</span>;
+  };
+
   return (
     <div className="stack" style={{ gap: 12 }}>
       <section className="soap-group">
@@ -84,7 +92,7 @@ export function SoapEditor({
             <span className="chip" key={symptom.id}>
               {symptom.name}
               {symptom.duration ? ` · ${symptom.duration}` : ""}
-              {sourceButton(sourceSegmentIds(symptom, segments), symptom.name)}
+              {provenance(sourceSegmentIds(symptom, segments), symptom.source, symptom.name)}
             </span>
           ))}
           {note.subjective.symptoms.length === 0 && <span className="chip chip-neutral">Symptoms not stated</span>}
@@ -97,7 +105,7 @@ export function SoapEditor({
           {note.objective.vitals.map((vital) => (
             <span className="chip" key={vital.id}>
               {vital.name}: {vital.value} {vital.unit ?? ""}
-              {sourceButton(sourceSegmentIds(vital, segments), vital.name)}
+              {provenance(sourceSegmentIds(vital, segments), vital.source, vital.name)}
             </span>
           ))}
           {note.objective.vitals.length === 0 && <span className="chip chip-neutral">Vitals not stated</span>}
@@ -122,7 +130,7 @@ export function SoapEditor({
               ICD-10 suggested: {note.assessment.icd10_suggested.code} {note.assessment.icd10_suggested.label}
             </span>
           )}
-          {sourceButton(note.assessment.source_segment_ids, "assessment")}
+          {provenance(note.assessment.source_segment_ids, undefined, "assessment")}
         </div>
       </section>
 
@@ -148,9 +156,18 @@ export function SoapEditor({
           />
         </div>
         <div className="row" style={{ marginTop: 8, flexWrap: "wrap" }}>
-          {note.plan.advice.map((line, index) => <span className="chip" key={`advice-${index}`}>{line}</span>)}
+          {note.plan.advice.map((item) => (
+            <span className="chip" key={item.id}>
+              {item.text}
+              {item.category !== "general" ? ` · ${item.category.replaceAll("_", " ")}` : ""}
+              {provenance(item.source_segment_ids, item.source, item.text)}
+            </span>
+          ))}
           {note.missing_fields.map((field) => (
             <span className="chip chip-review" key={field}>Not stated: {field.replaceAll("_", " ")}</span>
+          ))}
+          {note.doctor_entered.map((field) => (
+            <span className="chip chip-approved" key={`entered-${field}`}>Doctor entered: {field.split(".").at(-1)?.replaceAll("_", " ")}</span>
           ))}
         </div>
       </section>

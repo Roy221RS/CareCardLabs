@@ -25,7 +25,7 @@ from typing import Any, Literal
 import httpx
 
 from app.config import settings
-from app.providers.base import STTSegment
+from app.providers.models import STTSegment
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +52,42 @@ _HINDI_SCRIPT = re.compile(r"[\u0900-\u097F]")
 _KANNADA_SCRIPT = re.compile(r"[\u0C80-\u0CFF]")
 _LATIN_WORD = re.compile(r"[A-Za-z]{2,}")
 _GREETING_TO_DOCTOR = re.compile(
-    r"(hello|namaste|namasthe|vanakkam|good\s+(morning|evening)|hi)\s+doctor"
-    r"|doctor\s*(ji|garu|sir|madam)",
+    r"\b(hello|hi|namaste|namasthe|vanakkam|good\s+(morning|evening)|please\s+help\s+me)\b"
+    r"[\s,]*\b(doc|doctor)\b"
+    r"|\b(doc|doctor)\s*(ji|garu|sir|madam)\b",
+    re.IGNORECASE,
+)
+# A speaker who says "doctor"/"doc" is addressing the doctor, so that voice is
+# the patient. This is deliberately broader than a greeting pattern.
+_DOCTOR_ADDRESS = re.compile(r"\b(doc|doctor)\b", re.IGNORECASE)
+# Conservative cues for the live REST response, which cannot diarize. End-of-
+# consultation batch diarization always overrides these labels.
+_PATIENT_CUES = re.compile(
+    r"\b(mujhe|mere|meri|mera|mujh|kal\s+raat|fever|bukhar|dard|pain|vomit|ulti|"
+    r"chakkar|thak|tabiyat|sir\s+mein|please\s+help\s+me|help\s+me|dhanyawad|"
+    r"dhanyavaad|thank\s+you\s+(doctor|doc)|tetanus|scrap(ed)?|shin|"
+    r"three\s+days\s+ago)\b",
+    re.IGNORECASE,
+)
+_DOCTOR_CUES = re.compile(
+    r"\b(after\s+food|khane\s+ke\s+baad|twice\s+daily|thrice\s+daily|once\s+daily|"
+    r"\bbd\b|\btid\b|\bod\b|lijiye|le\s+lijiye|take\s+this|tablet\s+se|"
+    r"follow\s+up|report|lab\s+test|kya\s+hua|kitne\s+din|kab\s+se)\b",
+    re.IGNORECASE,
+)
+# Doctor-voice instructions. These win over a shared diarization speaker ID so
+# a mixed chunk is not flattened into "patient" just because another turn
+# addressed the doctor.
+_DOCTOR_SPEECH_CUES = re.compile(
+    r"\b(prescribe|prescribed|take\s+(the|this|your)?\s*(medicine|medicines|tablet|rest)|"
+    r"you\s+can\s+have|you\s+may\s+take|i'll\s+note|i\s+will\s+note|note\s+it\s+down|"
+    r"i'll\s+add\s+any\s+other\s+required|i\s+will\s+add\s+any\s+other\s+required|"
+    r"no\s+(requirement|need)\s+(of\s+)?any\s+blood\s+tests|follow[- ]?up|"
+    r"give\s+you\s+a\s+shot|come\s+lay\s+on\s+the\s+bed|"
+    r"what'?s\s+up|what'?s\s+the\s+problem|what\s+is\s+the\s+problem|"
+    r"how\s+long\s+was\s+it|where'?s\s+the\s+pain|drink\s+a\s+lot\s+of\s+water|"
+    r"drink\s+plenty|don'?t\s+worry|don'?t\s+again|enu\s+paravagilla|"
+    r"ella\s+chennagirutte)\b",
     re.IGNORECASE,
 )
 
@@ -216,7 +250,7 @@ def parse_rest_response(payload: dict[str, Any], offset_ms: int = 0) -> list[STT
         end = int(float(item.get("end") or 0.0) * 1000) + offset_ms
         result.append(
             STTSegment(
-                speaker="unknown",
+                speaker=infer_rest_speaker(text),
                 text=text,
                 language=response_language(payload.get("language_code"), text)
                 if language == "mixed"
@@ -230,7 +264,7 @@ def parse_rest_response(payload: dict[str, Any], offset_ms: int = 0) -> list[STT
         return result
     return [
         STTSegment(
-            speaker="unknown",
+            speaker=infer_rest_speaker(transcript),
             text=transcript,
             language=language,
             confidence=confidence,
@@ -246,25 +280,52 @@ def normalize_speaker_id(raw: Any) -> str:
     return str(int(digits)) if digits else ""
 
 
-def infer_doctor_speaker(entries: list[dict[str, Any]]) -> str:
-    """First voice is doctor; a 'hello doctor' greeting means the patient spoke first.
+def infer_rest_speaker(text: str) -> Literal["doctor", "patient", "unknown"]:
+    """Best-effort live label; ambiguous turns stay unknown for the doctor to fix."""
+    value = str(text or "")
+    if _DOCTOR_ADDRESS.search(value):
+        return "patient"
+    if _DOCTOR_SPEECH_CUES.search(value) or _DOCTOR_CUES.search(value):
+        return "doctor"
+    patient_hits = len(_PATIENT_CUES.findall(value))
+    if patient_hits:
+        return "patient"
+    return "unknown"
 
-    Returns "" when that patient is the only voice in the clip, so no segment
-    is falsely promoted to doctor.
+
+def infer_doctor_speaker(entries: list[dict[str, Any]]) -> str:
+    """Infer which Sarvam speaker ID is the doctor.
+
+    Any voice that says "doctor"/"doc" is the patient addressing the doctor,
+    so the doctor is a different voice. With no such cue, the first voice is
+    treated as the doctor (the usual consultation order). Returns "" when the
+    patient is the only voice, so no segment is falsely promoted to doctor.
     """
     if not entries:
         return ""
-    ids = [normalize_speaker_id(entry.get("speaker_id")) for entry in entries]
-    ids = [speaker_id for speaker_id in ids if speaker_id]
+    pairs = [
+        (
+            normalize_speaker_id(entry.get("speaker_id")),
+            str(entry.get("transcript") or entry.get("text") or ""),
+        )
+        for entry in entries
+    ]
+    ids = [speaker_id for speaker_id, _text in pairs if speaker_id]
     if not ids:
         return ""
-    first = ids[0]
-    first_text = str(entries[0].get("transcript") or entries[0].get("text") or "")
+
+    patient_ids = [
+        speaker_id
+        for speaker_id, text in pairs
+        if speaker_id and _DOCTOR_ADDRESS.search(text)
+    ]
+    if patient_ids:
+        return next((speaker_id for speaker_id in ids if speaker_id not in patient_ids), "")
+
+    first_text = pairs[0][1]
     if _GREETING_TO_DOCTOR.search(first_text):
-        # This voice is the patient. If no second voice exists there is no
-        # doctor in the clip at all — return "" so every entry maps to patient.
-        return next((speaker_id for speaker_id in ids if speaker_id != first), "")
-    return first
+        return next((speaker_id for speaker_id in ids if speaker_id != ids[0]), "")
+    return ids[0]
 
 
 def parse_diarized_response(
@@ -272,9 +333,9 @@ def parse_diarized_response(
 ) -> list[STTSegment]:
     """Map Sarvam speaker IDs to doctor/patient using the agreed CLI/API flag.
 
-    ``doctor_speaker='auto'`` follows the usual consultation pattern: first
-    voice is the doctor, unless that voice greets the doctor, in which case it
-    is the patient.
+    ``doctor_speaker='auto'`` labels each turn independently: addressing
+    "doctor"/"doc" is patient, doctor instructions are doctor, and only then is
+    the diarized speaker ID used. Explicit speaker IDs always win.
     """
     entries_raw = (payload.get("diarized_transcript") or {}).get("entries") or []
     entries = [item for item in entries_raw if isinstance(item, dict)]
@@ -288,7 +349,8 @@ def parse_diarized_response(
             all_ids.append(speaker_id)
 
     requested = str(doctor_speaker).strip().lower()
-    if requested in {"auto", "", "none"}:
+    auto_roles = requested in {"auto", "", "none"}
+    if auto_roles:
         doctor_id = infer_doctor_speaker(entries)
     elif requested in {"0", "speaker_0", "speaker0"}:
         doctor_id = "0"
@@ -304,8 +366,17 @@ def parse_diarized_response(
         if not text:
             continue
         speaker_id = normalize_speaker_id(entry.get("speaker_id"))
-        if speaker_id and speaker_id == doctor_id:
-            speaker: Literal["doctor", "patient", "unknown"] = "doctor"
+        speaker: Literal["doctor", "patient", "unknown"]
+        if auto_roles and _DOCTOR_ADDRESS.search(text):
+            # User rule: addressing "doctor"/"doc" means this voice is patient.
+            speaker = "patient"
+        elif auto_roles and (
+            _DOCTOR_SPEECH_CUES.search(text) or _DOCTOR_CUES.search(text)
+        ):
+            # Doctor instructions override a shared/mis-mapped speaker ID.
+            speaker = "doctor"
+        elif speaker_id and speaker_id == doctor_id:
+            speaker = "doctor"
         elif speaker_id and len(all_ids) <= 2:
             speaker = "patient"
         else:
@@ -351,8 +422,9 @@ class SarvamSTT:
             form["language_code"] = language_code
         if self.keyterms:
             form["keyterms"] = json.dumps(self.keyterms, ensure_ascii=False)
-        filename = f"chunk.{_extension(mime)}"
-        files = {"file": (filename, audio, mime or "application/octet-stream")}
+        clean_mime = (mime or "").split(";", 1)[0].strip().lower()
+        filename = f"chunk.{_extension(clean_mime)}"
+        files = {"file": (filename, audio, clean_mime or "application/octet-stream")}
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await _request(
                 client,

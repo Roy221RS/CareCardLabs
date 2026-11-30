@@ -28,7 +28,7 @@ export function ApproveBar({
           <p className="lede" style={{ marginTop: 4 }}>
             {approved
               ? "The note is read-only. Patient outputs are available."
-              : "Approval is explicit and stays disabled while issues are open."}
+              : "Approval is explicit and stays disabled while blocking issues are open."}
           </p>
         </div>
         <div className="btn-row">

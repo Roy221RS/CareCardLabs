@@ -31,6 +31,9 @@ class Patient(SQLModel, table=True):
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list)
     )
     is_synthetic: bool = True
+    # Legacy seeded records stay addressable for old consultations but are
+    # hidden from the pick list. Patient-entered records set this to False.
+    is_demo: bool = True
 
 
 class Consultation(SQLModel, table=True):

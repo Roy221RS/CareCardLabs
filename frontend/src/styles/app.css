@@ -209,6 +209,13 @@ ul { margin: 0; padding: 0; list-style: none; }
 .btn-quiet { background: transparent; color: #064a49; padding-inline: 8px; }
 .btn-danger { background: var(--danger-soft); color: var(--danger); }
 .btn-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn-small { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+.icon-button {
+  width: 30px; height: 30px; border-radius: 999px;
+  background: var(--workspace); color: var(--muted);
+  display: grid; place-items: center;
+}
+.icon-button:hover { background: var(--accent-soft); color: var(--accent); }
 
 .card {
   background: var(--panel);
@@ -271,6 +278,23 @@ ul { margin: 0; padding: 0; list-style: none; }
 .chip-approved { background: #e2f6ec; color: #0f5c3c; }
 .chip-danger { background: var(--danger-soft); color: #8b1c13; }
 .chip-synthetic { background: #eef0f4; color: #3f4045; }
+.chip-editor {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px;
+  border: 1px solid var(--divider); border-radius: var(--r-sm);
+  background: var(--panel);
+}
+.chip-editor__item { background: var(--accent-soft); color: #064a49; }
+.chip-remove {
+  display: grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 999px;
+  background: transparent; color: inherit;
+}
+.chip-remove:hover { background: rgba(6,74,73,.12); }
+.chip-editor input {
+  flex: 1 1 160px; min-width: 120px; min-height: 28px;
+  border: 0; outline: 0; background: transparent;
+}
 
 .list { display: flex; flex-direction: column; }
 .list-row {
@@ -299,7 +323,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 
-.waveform {
+.equalizer {
+  display: block;
   width: 100%; height: 120px;
   background: var(--panel);
   border: 1px solid var(--divider);
@@ -362,6 +387,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   padding: var(--s8);
   box-shadow: 0 32px 80px rgba(18,17,26,.25);
 }
+.modal--wide { width: min(100%, 680px); }
 .modal__title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
 
 .voice-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

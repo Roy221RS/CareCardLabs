@@ -77,6 +77,17 @@ def _diarized_payload() -> dict[str, Any]:
     }
 
 
+def test_infer_rest_speaker_uses_only_clear_cues() -> None:
+    assert stt_sarvam.infer_rest_speaker("Hello doctor, kal raat 101 tha") == "patient"
+    assert stt_sarvam.infer_rest_speaker("Hello, Doc.") == "patient"
+    assert stt_sarvam.infer_rest_speaker("Please help me doctor") == "patient"
+    assert stt_sarvam.infer_rest_speaker("The doctor said to rest") == "patient"
+    assert stt_sarvam.infer_rest_speaker("Dolo 650 after food, twice daily") == "doctor"
+    assert stt_sarvam.infer_rest_speaker("I'll prescribe these medicines to you") == "doctor"
+    assert stt_sarvam.infer_rest_speaker("Take rest and sleep well") == "doctor"
+    assert stt_sarvam.infer_rest_speaker("The weather is fine") == "unknown"
+
+
 def test_normalize_language_avoids_invented_codes() -> None:
     assert stt_sarvam.normalize_language("hi") == "hi-IN"
     assert stt_sarvam.normalize_language("Kannada") == "kn-IN"
@@ -104,7 +115,7 @@ def test_rest_response_preserves_text_timestamps_and_mixed_language() -> None:
         offset_ms=5000,
     )
     assert len(segments) == 1
-    assert segments[0].speaker == "unknown"
+    assert segments[0].speaker == "patient"  # live cue; batch diarization may refine it
     assert segments[0].text == "kal raat 101 tha"
     assert segments[0].language == "mixed"  # romanized Hindi + English words
     assert segments[0].confidence == pytest.approx(0.88)
@@ -134,6 +145,26 @@ def test_transcribe_chunk_posts_codemix_form_and_keyterms(
     assert json.loads(calls[0]["data"]["keyterms"]) == ["Dolo 650"]
     assert "language_code" not in calls[0]["data"]
     assert calls[0]["files"]["file"][0] == "chunk.webm"
+
+
+def test_transcribe_chunk_strips_codec_parameters_from_mime(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(stt_sarvam, "settings", _settings())
+    monkeypatch.setattr(stt_sarvam, "load_keyterms", lambda: [])
+    _install_client(
+        monkeypatch,
+        [FakeResponse(200, {"transcript": "ok", "language_code": "en-IN"})],
+        calls,
+    )
+    asyncio.run(
+        stt_sarvam.SarvamSTT().transcribe_chunk(
+            b"audio-bytes", "audio/webm;codecs=opus", "en"
+        )
+    )
+    assert calls[0]["files"]["file"][0] == "chunk.webm"
+    assert calls[0]["files"]["file"][2] == "audio/webm"
 
 
 def test_rest_retries_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -166,6 +197,66 @@ def test_diarization_auto_detects_patient_greeting() -> None:
     assert [item.speaker for item in segments] == ["patient", "doctor"]
     assert [item.start_ms for item in segments] == [500, 4200]
     assert segments[0].language == "mixed"
+
+
+def test_diarization_any_doctor_mention_marks_that_speaker_patient() -> None:
+    payload = {
+        "language_code": "en-IN",
+        "diarized_transcript": {
+            "entries": [
+                {
+                    "transcript": "Dolo 650 after food",
+                    "speaker_id": "0",
+                    "start_time_seconds": 0.5,
+                    "end_time_seconds": 4.0,
+                },
+                {
+                    "transcript": "Thank you doctor",
+                    "speaker_id": "1",
+                    "start_time_seconds": 4.2,
+                    "end_time_seconds": 6.0,
+                },
+            ]
+        },
+    }
+    segments = stt_sarvam.parse_diarized_response(payload, "auto")
+    assert [item.speaker for item in segments] == ["doctor", "patient"]
+
+
+def test_diarization_per_turn_cues_override_shared_speaker_id() -> None:
+    payload = {
+        "language_code": "en-IN",
+        "diarized_transcript": {
+            "entries": [
+                {
+                    "transcript": "Thank you doctor",
+                    "speaker_id": "0",
+                    "start_time_seconds": 0.5,
+                    "end_time_seconds": 2.0,
+                },
+                {
+                    "transcript": "I'll prescribe these medicines to you",
+                    "speaker_id": "0",
+                    "start_time_seconds": 2.2,
+                    "end_time_seconds": 5.0,
+                },
+                {
+                    "transcript": "You can have Pan-D",
+                    "speaker_id": "0",
+                    "start_time_seconds": 5.2,
+                    "end_time_seconds": 7.0,
+                },
+                {
+                    "transcript": "Take rest and drink a lot of water",
+                    "speaker_id": "0",
+                    "start_time_seconds": 7.2,
+                    "end_time_seconds": 9.0,
+                },
+            ]
+        },
+    }
+    segments = stt_sarvam.parse_diarized_response(payload, "auto")
+    assert [item.speaker for item in segments] == ["patient", "doctor", "doctor", "doctor"]
 
 
 def test_single_patient_voice_greeting_is_not_mislabeled_doctor() -> None:

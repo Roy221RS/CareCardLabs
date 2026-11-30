@@ -5,17 +5,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.db import SessionLocal, create_db_and_tables
+from app.db import create_db_and_tables
 from app.routers import api_router
 from app.routers.ws import router as ws_router
-from app.seed import seed_patients
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     create_db_and_tables()
-    with SessionLocal() as session:
-        seed_patients(session)
     yield
 
 

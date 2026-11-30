@@ -20,8 +20,31 @@ export function MedicineTable({
   readOnly: boolean;
 }) {
   if (medicines.length === 0) {
-    return <p className="card__body">No medicines stated.</p>;
+    return <p className="card__body">Not stated</p>;
   }
+
+  const provenance = (medicine: Medicine, ids: number[]) => {
+    if (medicine.source === "doctor_command") {
+      return <span className="chip chip-review">Doctor added</span>;
+    }
+    if (medicine.source === "doctor_manual") {
+      return <span className="chip chip-approved">Doctor entered</span>;
+    }
+    if (ids.length > 0) {
+      return (
+        <button
+          className="btn btn-quiet"
+          style={{ minHeight: 28, padding: "0 4px" }}
+          onClick={() => onSource(ids, medicine.brand)}
+          aria-label={`Show source for ${medicine.brand}`}
+        >
+          <ExternalLink size={12} aria-hidden="true" /> Source
+        </button>
+      );
+    }
+    return <span className="chip chip-review">Unsourced</span>;
+  };
+
   return (
     <table className="medicine-table">
       <thead>
@@ -53,7 +76,7 @@ export function MedicineTable({
                     Confirmed: {medicine.corrected.previous} → {medicine.corrected.final}
                   </div>
                 )}
-                {medicine.source === "doctor_command" && <span className="chip chip-review">Doctor added</span>}
+                {provenance(medicine, ids)}
                 {isHighlighted && <span className="field__hint">Source highlighted</span>}
               </td>
               <td>{[medicine.dose, medicine.frequency].filter(Boolean).join(" · ") || "Not stated"}</td>

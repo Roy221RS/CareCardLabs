@@ -114,7 +114,7 @@ def test_demo_consultation_flow(demo_env: None) -> None:
 
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1, "demo_script_id": "test_fever"},
+            json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]
@@ -267,10 +267,18 @@ def extractor_env(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> tuple:
     return calls, state
 
 
+def _new_patient_id(client: TestClient) -> int:
+    response = client.post(
+        "/api/patients", json={"name": "Flow Patient", "preferred_language": "en"}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
 def _ended_demo_consultation(client: TestClient) -> int:
     created = client.post(
         "/api/consultations",
-        json={"patient_id": 1, "demo_script_id": "test_fever"},
+        json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
     )
     consultation_id = created.json()["id"]
     client.post(f"/api/consultations/{consultation_id}/consent")
@@ -405,7 +413,7 @@ def test_review_contract_and_correction_confirmation(extractor_env: tuple) -> No
 
         review = client.get(f"/api/consultations/{consultation_id}/review").json()
         assert review["consultation"]["status"] == "generated"
-        assert review["patient"]["name"] == "Patient"
+        assert review["patient"]["name"] == "Flow Patient"
         assert review["patient"]["allergies"] == []
         assert review["patient"]["active_medicines"] == []
         assert len(review["segments"]) == 3
@@ -440,6 +448,35 @@ def test_review_contract_and_correction_confirmation(extractor_env: tuple) -> No
         approved_review = client.get(f"/api/consultations/{consultation_id}/review").json()
         assert approved_review["consultation"]["status"] == "approved"
         assert approved_review["consultation"]["approved_at"] is not None
+
+
+def test_reopen_restores_editing_after_approval(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        generated = client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        ).json()
+        _acknowledge_open_warnings(client, consultation_id)
+        assert client.post(f"/api/consultations/{consultation_id}/approve").status_code == 200
+        assert (
+            client.patch(
+                f"/api/notes/{generated['note_id']}",
+                json={"soap_json": generated["note"]},
+            ).status_code
+            == 409
+        )
+
+        reopened = client.post(f"/api/consultations/{consultation_id}/reopen")
+        assert reopened.status_code == 200, reopened.text
+        review = client.get(f"/api/consultations/{consultation_id}/review").json()
+        assert review["consultation"]["status"] == "ended"
+        assert review["consultation"]["approved_at"] is None
+        patched = client.patch(
+            f"/api/notes/{generated['note_id']}",
+            json={"field_path": "subjective.chief_complaint", "value": "Edited after reopen"},
+        )
+        assert patched.status_code == 200, patched.text
 
 
 def _acknowledge_open_warnings(client: TestClient, consultation_id: int) -> None:
@@ -549,7 +586,7 @@ def stt_env(monkeypatch: pytest.MonkeyPatch) -> list:
 
 def _live_consultation(client: TestClient) -> int:
     consultation_id = client.post(
-        "/api/consultations", json={"patient_id": 1}
+        "/api/consultations", json={"patient_id": _new_patient_id(client)}
     ).json()["id"]
     client.post(f"/api/consultations/{consultation_id}/consent")
     return consultation_id
@@ -612,6 +649,21 @@ def test_live_audio_and_paste_push_to_websocket(
         assert len(generated.json()["note"]["subjective"]["symptoms"]) == 1
 
 
+def test_live_audio_normalizes_codec_suffixed_mime(
+    extractor_env: tuple, stt_env: list
+) -> None:
+    with TestClient(app) as client:
+        consultation_id = _live_consultation(client)
+        uploaded = client.post(
+            f"/api/consultations/{consultation_id}/audio",
+            data={"seq": "1", "mime": "audio/webm;codecs=opus"},
+            files={"audio": ("chunk.webm", b"fake-opus", "audio/webm;codecs=opus")},
+        )
+        assert uploaded.status_code == 200, uploaded.text
+        assert stt_env[0][1] == "audio/webm"
+        assert len(uploaded.json()) == 1
+
+
 def test_live_audio_requires_provider_and_consent(
     monkeypatch: pytest.MonkeyPatch, demo_env: None
 ) -> None:
@@ -629,7 +681,7 @@ def test_live_audio_requires_provider_and_consent(
         assert "use demo mode or paste transcript" in response.json()["detail"]
 
         no_consent = client.post(
-            "/api/consultations", json={"patient_id": 1}
+            "/api/consultations", json={"patient_id": _new_patient_id(client)}
         ).json()["id"]
         assert client.post(
             f"/api/consultations/{no_consent}/transcript/paste",
@@ -920,7 +972,7 @@ def test_full_flow_for_each_demo_script(
     with TestClient(app) as client:
         created = client.post(
             "/api/consultations",
-            json={"patient_id": 1, "demo_script_id": script_id},
+            json={"patient_id": _new_patient_id(client), "demo_script_id": script_id},
         )
         assert created.status_code == 201
         consultation_id = created.json()["id"]
@@ -968,7 +1020,8 @@ def test_error_mapping(monkeypatch: pytest.MonkeyPatch, demo_env: None) -> None:
         assert client.get(f"/api/consultations/{missing}/review").status_code == 404
 
         consultation_id = client.post(
-            "/api/consultations", json={"patient_id": 1, "demo_script_id": "test_fever"}
+            "/api/consultations",
+            json={"patient_id": _new_patient_id(client), "demo_script_id": "test_fever"},
         ).json()["id"]
         assert client.post(f"/api/consultations/{consultation_id}/generate", json={"care_card_language": "hi"}).status_code == 409
         assert client.post(f"/api/consultations/{consultation_id}/end").status_code == 409
@@ -1282,6 +1335,79 @@ def test_manual_remedy_syncs_to_note_with_doctor_manual_provenance(
             flag["type"] == "doctor_entered" and flag["related_item_id"] == advice["id"]
             for flag in payload["flags"]
         )
+
+
+def test_manual_entry_accepts_json_lists_with_provenance(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        )
+        result = client.post(
+            f"/api/consultations/{consultation_id}/manual-entry",
+            json={
+                "target": "note",
+                "field_path": "plan.medicines",
+                "value": [
+                    {"id": "med_list_1", "brand": "Azithral 500", "duration": "3 days"},
+                    {"id": "med_list_2", "brand": "Azithral 500", "duration": "5 days"},
+                ],
+            },
+        )
+        assert result.status_code == 200, result.text
+        payload = result.json()
+        medicines = [
+            item
+            for item in payload["note"]["plan"]["medicines"]
+            if item["id"] in {"med_list_1", "med_list_2"}
+        ]
+        assert len(medicines) == 2
+        assert all(
+            item["source"] == "doctor_manual" and item["source_segment_ids"] == []
+            for item in medicines
+        )
+        card_ids = {
+            item["medicine_id"] for item in payload["care_card"]["medicine_schedule"]
+        }
+        assert {"med_list_1", "med_list_2"} <= card_ids
+
+
+def test_card_medicine_paths_patch_and_remove(extractor_env: tuple) -> None:
+    with TestClient(app) as client:
+        consultation_id = _ended_demo_consultation(client)
+        generated = client.post(
+            f"/api/consultations/{consultation_id}/generate",
+            json={"care_card_language": "hi"},
+        ).json()
+        card_id = generated["care_card_id"]
+        medicine_id = generated["note"]["plan"]["medicines"][0]["id"]
+
+        patched = client.patch(
+            f"/api/care-cards/{card_id}",
+            json={"field_path": f"medicine_schedule.{medicine_id}.days", "value": 7},
+        )
+        assert patched.status_code == 200, patched.text
+        item = next(
+            entry
+            for entry in patched.json()["care_card"]["medicine_schedule"]
+            if entry["medicine_id"] == medicine_id
+        )
+        assert item["days"] == 7
+
+        removed = client.patch(
+            f"/api/care-cards/{card_id}",
+            json={
+                "field_path": "medicine_schedule",
+                "value": {"medicine_id": medicine_id},
+                "remove": True,
+            },
+        )
+        assert removed.status_code == 200, removed.text
+        assert medicine_id not in {
+            entry["medicine_id"]
+            for entry in removed.json()["care_card"]["medicine_schedule"]
+        }
 
 
 def test_offline_tests_never_enable_live_tts() -> None:

@@ -116,6 +116,11 @@ def end_consultation(
 _NO_STT = "No speech provider configured — use demo mode or paste transcript"
 
 
+def _clean_audio_mime(mime: str | None) -> str:
+    """Strip codec parameters; Sarvam rejects `audio/webm;codecs=opus`."""
+    return (mime or "audio/webm").split(";", 1)[0].strip().lower() or "audio/webm"
+
+
 @router.post("/consultations/{consultation_id}/audio", response_model=list[SegmentRead])
 async def upload_audio_chunk(
     consultation_id: int,
@@ -137,7 +142,7 @@ async def upload_audio_chunk(
     except Exception as exc:
         raise HTTPException(status_code=503, detail=_NO_STT) from exc
 
-    content_type = mime or audio.content_type or "audio/webm"
+    content_type = _clean_audio_mime(mime or audio.content_type)
     audio_bytes = await audio.read()
     # Member C: keep the raw bytes for post-consultation batch diarization.
     from app.pipeline.stt_audio_store import store_audio_chunk_bytes

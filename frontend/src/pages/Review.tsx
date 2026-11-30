@@ -15,9 +15,10 @@ import { StatusChip } from "../components/StatusChip";
 import { UnclearPrompt } from "../components/UnclearPrompt";
 import { VoiceCommandBar } from "../components/VoiceCommandBar";
 import { WhatsAppDialog } from "../components/WhatsAppDialog";
-import type { Medicine, ReviewResponse, SafetyFlag, SoapNote } from "../lib/api-types";
+import type { ManualEntry, Medicine, ReviewResponse, SafetyFlag, SoapNote } from "../lib/api-types";
 import { sourceSegmentIds } from "../lib/sourceHighlight";
-import type { VoiceCommand } from "../voice/commands";
+import type { VoiceAction } from "../voice/commands";
+import { MissingFieldsPanel } from "../components/MissingFieldsPanel";
 
 type MedicineDraft = {
   brand: string;
@@ -54,6 +55,8 @@ export function Review() {
   const [printMode, setPrintMode] = useState<PrintMode>("emr");
   const [approveOpen, setApproveOpen] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [reopenOpen, setReopenOpen] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [playSignal, setPlaySignal] = useState(0);
   const [language, setLanguage] = useState<CardLanguage>(settings.defaultLanguage);
@@ -89,6 +92,10 @@ export function Review() {
   const approved = consultation?.status === "approved";
   const approvedAt = consultation?.approved_at ?? null;
   const openFlags = flags.filter((flag) => flag.status === "open");
+  // Backend approval only rejects block/warn flags; info flags are advisory.
+  const blockingFlags = openFlags.filter(
+    (flag) => flag.severity === "block" || flag.severity === "warn",
+  );
   const unclearFlag = openFlags.find((flag) => /unclear|correction/i.test(flag.type));
 
   const focusSource = useCallback((ids: number[], _label: string) => {
@@ -133,6 +140,19 @@ export function Review() {
     }
   };
 
+  const saveManualEntry = async (entry: ManualEntry) => {
+    if (approved) return;
+    try {
+      const result = await api.manualEntry(consultationId, entry);
+      // Re-read the review so missing_fields and any cross-field sync are fresh.
+      const refreshed = await api.review(consultationId);
+      setData(refreshed);
+      notify(result.care_card_synced ? "Saved as doctor-entered and synced to the care card" : "Saved as doctor-entered");
+    } catch (reason) {
+      notify(reason instanceof Error ? reason.message : "Could not save this value");
+    }
+  };
+
   const resolve = async (flag: SafetyFlag, action: "resolved" | "acknowledged", resolutionNote: string) => {
     try {
       const updated = await api.resolveFlag(flag.id, action, resolutionNote || undefined);
@@ -147,7 +167,7 @@ export function Review() {
   };
 
   const approve = async () => {
-    if (!data || approving || openFlags.length > 0) return;
+    if (!data || approving || blockingFlags.length > 0) return;
     setApproving(true);
     try {
       const result = await api.approve(consultationId);
@@ -161,9 +181,24 @@ export function Review() {
     }
   };
 
+  const reopen = async () => {
+    if (!approved || reopening) return;
+    setReopening(true);
+    try {
+      await api.reopen(consultationId);
+      await load();
+      setReopenOpen(false);
+      notify("Note reopened for editing");
+    } catch (reason) {
+      notify(reason instanceof Error ? reason.message : "Could not reopen this note");
+    } finally {
+      setReopening(false);
+    }
+  };
+
   const removeMedicine = async (medicine: Medicine) => {
     await patchNote("plan.medicines", { id: medicine.id }, true);
-    await patchCard(`medicine_schedule.${medicine.id}`, { medicine_id: medicine.id }, true);
+    await patchCard("medicine_schedule", { medicine_id: medicine.id }, true);
     notify(`${medicine.brand} removed`);
   };
 
@@ -183,6 +218,8 @@ export function Review() {
       duration: draft.duration || null,
     };
     await patchNote(`plan.medicines.${editing.id}`, updated);
+    const days = Number.parseInt(draft.duration, 10);
+    await patchCard(`medicine_schedule.${editing.id}.days`, Number.isFinite(days) ? days : null);
     setEditing(null);
   };
 
@@ -199,21 +236,33 @@ export function Review() {
     }
   };
 
-  const addVoiceMedicine = async (medicine: Extract<VoiceCommand, { kind: "add_medicine" }>["medicine"]) => {
+  const addVoiceMedicine = async (action: Extract<VoiceAction, { type: "add_medicine" }>) => {
     if (!note || approved) {
       notify("No editable note is available for this command");
+      return;
+    }
+    let brand = action.medicine;
+    let generic: string | null = null;
+    let strength: string | null = null;
+    try {
+      const match = await api.drugMatch(action.medicine);
+      brand = match.brand;
+      generic = match.generic_salts.length ? match.generic_salts.join(", ") : null;
+      strength = match.strength;
+    } catch {
+      notify(`"${action.medicine}" was not found in the drug catalog — nothing added`);
       return;
     }
     const id = `voice-${Date.now().toString(36)}`;
     const next: Medicine = {
       id,
-      brand: medicine.brand,
-      frequency: medicine.frequency,
-      duration: medicine.duration,
-      timing: medicine.timing,
+      brand,
+      generic,
+      strength,
       dose: null,
-      generic: null,
-      strength: null,
+      frequency: action.frequency,
+      duration: action.duration,
+      timing: null,
       corrected: null,
       correction_confirmed: false,
       source_segment_ids: [],
@@ -223,106 +272,96 @@ export function Review() {
     if (data?.care_card_id) {
       await patchCard("medicine_schedule", {
         medicine_id: id,
-        name_local: medicine.brand,
-        morning: medicine.timing.includes("morning"),
+        name_local: brand,
+        morning: false,
         afternoon: false,
-        night: medicine.timing.includes("night"),
-        food: medicine.timing.includes("food") ? medicine.timing : null,
-        days: Number.parseInt(medicine.duration, 10) || null,
+        night: false,
+        food: null,
+        days: Number.parseInt(action.duration ?? "", 10) || null,
         instruction_local: null,
+        source: "doctor_command",
       });
     }
-    notify(`${medicine.brand} added by doctor command`);
+    notify(`${brand} added by doctor command`);
   };
 
-  const handleVoice = async (command: VoiceCommand) => {
-    if (command.kind === "start_consultation") {
-      navigate("/");
-      return;
-    }
-    if (command.kind === "demo_mode") {
-      navigate("/?demo=1");
-      return;
-    }
-    if (command.kind === "generate_notes" || command.kind === "generate_card") {
-      await generate(command.kind === "generate_card" ? command.language : language);
-      return;
-    }
-    if (command.kind === "change_timing") {
-      const medicine = note?.plan.medicines.find((item) => item.brand.toLowerCase().includes(command.medicine.toLowerCase()));
-      if (!medicine) {
-        notify(`Could not find ${command.medicine} in the note`);
+  const handleVoice = async (action: VoiceAction) => {
+    switch (action.type) {
+      case "start_consultation":
+        navigate("/");
+        return;
+      case "generate_notes":
+        await generate(language);
+        return;
+      case "generate_card":
+        await generate(action.language);
+        return;
+      case "change_timing": {
+        const medicine = note?.plan.medicines.find((item) => item.brand.toLowerCase().includes(action.medicine.toLowerCase()));
+        if (!medicine) {
+          notify(`Could not find ${action.medicine} in the note`);
+          return;
+        }
+        await patchNote(`plan.medicines.${medicine.id}.timing`, action.timing);
+        if (data?.care_card_id) {
+          await patchCard(`medicine_schedule.${medicine.id}.food`, action.timing);
+        }
+        notify(`${medicine.brand} timing changed`);
         return;
       }
-      await patchNote(`plan.medicines.${medicine.id}.timing`, command.timing);
-      if (data?.care_card_id) {
-        if (command.timing.includes("night")) await patchCard(`medicine_schedule.${medicine.id}.night`, true);
-        else await patchCard(`medicine_schedule.${medicine.id}.food`, command.timing);
-      }
-      notify(`${medicine.brand} timing changed`);
-      return;
-    }
-    if (command.kind === "remove_medicine") {
-      const medicine = note?.plan.medicines.find((item) => item.brand.toLowerCase().includes(command.medicine.toLowerCase()));
-      if (!medicine) {
-        notify(`Could not find ${command.medicine} in the note`);
+      case "remove_medicine": {
+        const medicine = note?.plan.medicines.find((item) => item.brand.toLowerCase().includes(action.medicine.toLowerCase()));
+        if (!medicine) {
+          notify(`Could not find ${action.medicine} in the note`);
+          return;
+        }
+        await removeMedicine(medicine);
         return;
       }
-      await removeMedicine(medicine);
-      return;
-    }
-    if (command.kind === "add_medicine") {
-      await addVoiceMedicine(command.medicine);
-      return;
-    }
-    if (command.kind === "play_card") {
-      setPlaySignal((value) => value + 1);
-      return;
-    }
-    if (command.kind === "approve") {
-      if (approved) notify("This note is already approved");
-      else if (openFlags.length) notify(`${openFlags.length} issues must be resolved first`);
-      else setApproveOpen(true);
-      return;
-    }
-    if (command.kind === "next_issue") {
-      const next = openFlags[0];
-      if (!next) {
-        notify("No open issues");
+      case "add_medicine":
+        await addVoiceMedicine(action);
+        return;
+      case "play_card":
+        setPlaySignal((value) => value + 1);
+        return;
+      case "open_approval":
+        if (approved) notify("This note is already approved");
+        else if (blockingFlags.length) notify(`${blockingFlags.length} issues must be resolved first`);
+        else setApproveOpen(true);
+        return;
+      case "acknowledge": {
+        if (blockingFlags[0]) await resolve(blockingFlags[0], "acknowledged", "Acknowledged by doctor command");
+        else notify("No open issues");
         return;
       }
-      document.getElementById(`flag-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-      const medicine = note?.plan.medicines.find((item) => item.id === next.related_item_id || item.brand === next.related_item_id);
-      if (medicine) focusSource(sourceSegmentIds(medicine, segments), medicine.brand);
-      return;
-    }
-    if (command.kind === "acknowledge") {
-      if (openFlags[0]) await resolve(openFlags[0], "acknowledged", "Acknowledged by doctor command");
-      else notify("No open issues");
-      return;
-    }
-    if (command.kind === "confirm") {
-      const medicine = note?.plan.medicines.find((item) => item.corrected && !item.correction_confirmed);
-      if (!medicine) {
-        notify("Nothing is waiting for confirmation");
+      case "confirm_value":
+      case "confirm_medicine": {
+        const medicine = note?.plan.medicines.find((item) => item.corrected && !item.correction_confirmed);
+        if (!medicine) {
+          notify("Nothing is waiting for confirmation");
+          return;
+        }
+        const next = {
+          ...medicine,
+          correction_confirmed: true,
+          frequency: action.type === "confirm_value" ? action.value : medicine.frequency,
+          brand: action.type === "confirm_medicine" ? action.medicine : medicine.brand,
+        };
+        await patchNote(`plan.medicines.${medicine.id}`, next);
         return;
       }
-      const next = { ...medicine, correction_confirmed: true, frequency: command.value ?? medicine.frequency };
-      await patchNote(`plan.medicines.${medicine.id}`, next);
-      return;
-    }
-    if (command.kind === "send_whatsapp") {
-      if (approved && data?.care_card_id) setShareOpen(true);
-      else notify("WhatsApp share opens after approval");
-      return;
-    }
-    if (command.kind === "export_pdf") {
-      if (!approved) {
-        notify("Export opens after approval");
+      case "share_whatsapp":
+        if (approved && data?.care_card_id) setShareOpen(true);
+        else notify("WhatsApp share opens after approval");
         return;
-      }
-      setPrintMode("emr");
-      window.setTimeout(() => window.print(), 80);
+      case "export_pdf":
+        if (!approved) {
+          notify("Export opens after approval");
+          return;
+        }
+        setPrintMode("emr");
+        window.setTimeout(() => window.print(), 80);
+        return;
     }
   };
 
@@ -354,6 +393,11 @@ export function Review() {
         <div className="row">
           <StatusChip status={consultation?.status ?? "generated"} />
           {approved && <span className="chip chip-approved"><CheckCircle2 size={12} aria-hidden="true" /> Read only</span>}
+          {approved && (
+            <button className="btn btn-secondary btn-small" onClick={() => setReopenOpen(true)}>
+              Reopen for editing
+            </button>
+          )}
         </div>
       </header>
 
@@ -389,6 +433,14 @@ export function Review() {
           onReRecord={() => navigate(`/consult/${consultationId}`)}
         />
       )}
+
+      <section className="card" aria-label="Missing information">
+        <MissingFieldsPanel
+          fields={data.missing_fields ?? []}
+          readOnly={approved}
+          onSave={(entry) => saveManualEntry(entry)}
+        />
+      </section>
 
       <div className="review-grid">
         <section className="card review-panel" aria-label="Transcript">
@@ -469,7 +521,7 @@ export function Review() {
       </section>
 
       <ApproveBar
-        openCount={openFlags.length}
+        openCount={blockingFlags.length}
         approvedAt={approvedAt}
         onApprove={() => setApproveOpen(true)}
         onPrintEmr={() => print("emr")}
@@ -477,7 +529,7 @@ export function Review() {
         onWhatsApp={() => setShareOpen(true)}
       />
 
-      <VoiceCommandBar onCommand={(command) => void handleVoice(command)} disabled={generating} placeholder="remove Augmentin, next issue, play card" />
+      <VoiceCommandBar onCommand={(action) => void handleVoice(action)} disabled={generating} placeholder="next issue, play card, export PDF" />
 
       <PrintView mode={printMode} patient={patient} note={note} card={card} approvedAt={approvedAt} />
 
@@ -500,6 +552,28 @@ export function Review() {
               <button className="btn btn-secondary" onClick={() => setApproveOpen(false)}>Keep reviewing</button>
             </div>
             <p className="field__hint" style={{ marginTop: 12 }}>Voice “approve” only opens this dialog.</p>
+          </section>
+        </div>
+      )}
+
+      {reopenOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={() => setReopenOpen(false)}>
+          <section
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reopen-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <p className="eyebrow">Edit approved note</p>
+            <h2 id="reopen-title" className="modal__title" style={{ marginTop: 8 }}>Reopen for editing?</h2>
+            <p className="lede">This unlocks the note, care card, missing fields, and SOAP editor. The change is recorded in the audit log; approve again when finished.</p>
+            <div className="btn-row" style={{ marginTop: 20 }}>
+              <button className="btn btn-primary" onClick={() => void reopen()} disabled={reopening}>
+                {reopening ? "Reopening…" : "Reopen for editing"}
+              </button>
+              <button className="btn btn-secondary" onClick={() => setReopenOpen(false)}>Keep locked</button>
+            </div>
           </section>
         </div>
       )}
@@ -538,7 +612,7 @@ export function Review() {
       {shareOpen && data.care_card_id && patient && (
         <WhatsAppDialog
           careCardId={data.care_card_id}
-          patientPhone={patient.phone}
+          patientPhone={patient.phone ?? ""}
           onClose={() => setShareOpen(false)}
         />
       )}

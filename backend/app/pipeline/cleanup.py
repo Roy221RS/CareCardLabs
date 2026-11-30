@@ -30,6 +30,12 @@ FILLERS: tuple[str, ...] = (
 _SINGLE = r"um+|uh+|hmm+|matlab|accha|like|aa|ennu"
 _PHRASE = r"haan\s+haan|you\s+know"
 _FILLER_RE = re.compile(rf"(?<!\w)(?:{_PHRASE}|{_SINGLE})(?!\w)", re.IGNORECASE)
+# Safe ASR artifact normalization only. Never touch medicines, doses, vitals,
+# durations or other clinical values — if a token is unclear it stays as heard.
+_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bDoc\b", re.IGNORECASE), "doctor"),
+    (re.compile(r"\bdhanyawad\b|\bdhanyavad\b", re.IGNORECASE), "dhanyavaad"),
+)
 _EMPTY_COMMA_RE = re.compile(r",\s*,")
 _LEADING_COMMA_RE = re.compile(r"^\s*,\s*")
 _TRAILING_COMMA_RE = re.compile(r",\s*$")
@@ -38,7 +44,10 @@ _SPACES_RE = re.compile(r"\s+")
 
 def clean_text(raw: str, language: str = "mixed") -> str:
     """Return the display text with standalone fillers removed."""
-    text = _FILLER_RE.sub("", raw or "")
+    text = raw or ""
+    for pattern, replacement in _NORMALIZATIONS:
+        text = pattern.sub(replacement, text)
+    text = _FILLER_RE.sub("", text)
     # Removing a filler between two commas can leave ", ," behind.
     while True:
         collapsed = _EMPTY_COMMA_RE.sub(",", text)

@@ -188,7 +188,9 @@ def _container_for_path(data: dict[str, Any], field_path: str) -> tuple[Any, str
                 (
                     item
                     for item in node
-                    if isinstance(item, dict) and item.get("id") == part
+                    if isinstance(item, dict) and (
+                        item.get("id") == part or item.get("medicine_id") == part
+                    )
                 ),
                 None,
             )
@@ -217,14 +219,17 @@ def _apply_patch(data: dict[str, Any], field_path: str | None, value: Any, remov
         item_id = key
         if isinstance(value, str):
             item_id = value
-        elif isinstance(value, dict) and "id" in value:
-            item_id = value["id"]
+        elif isinstance(value, dict) and ("id" in value or "medicine_id" in value):
+            item_id = value.get("id") or value.get("medicine_id")
         if remove:
             container[:] = [
                 item
                 for item in container
                 if not (isinstance(item, dict) and (item.get("id") or item.get("medicine_id")) == item_id)
             ]
+        elif isinstance(value, list):
+            # Doctor-pasted JSON lists add several items to a list field at once.
+            container.extend(value)
         elif isinstance(value, dict):
             target = next(
                 (
@@ -272,6 +277,8 @@ def _manual_value(value: Any, existing_ids: set[str]) -> Any:
     Edits to an existing item keep its spoken source segments; only new items
     get ``source: doctor_manual`` and an empty citation list.
     """
+    if isinstance(value, list):
+        return [_manual_value(item, existing_ids) for item in value]
     if not isinstance(value, dict):
         return value
     item_id = str(value.get("id") or value.get("medicine_id") or "")
@@ -769,6 +776,45 @@ def approve(
     if care_card_id is not None:
         background_tasks.add_task(pregenerate_audio, care_card_id)
     return {"status": "approved", "approved_at": now}
+
+
+@router.post("/consultations/{consultation_id}/reopen")
+def reopen(
+    consultation_id: int,
+    session: Session = Depends(get_session),
+) -> dict[str, Any]:
+    """Explicitly unlock an approved note/card for further doctor editing."""
+    consultation = session.get(ConsultationRow, consultation_id)
+    if consultation is None:
+        raise HTTPException(status_code=404, detail="Consultation not found")
+    if consultation.status != "approved":
+        raise HTTPException(status_code=409, detail="Only approved consultations can be reopened")
+
+    before = {
+        "status": consultation.status,
+        "approved_at": consultation.approved_at.isoformat() if consultation.approved_at else None,
+    }
+    consultation.status = "ended"
+    consultation.approved_at = None
+    session.add(consultation)
+    for model in (NoteRow, CareCardRow):
+        row = session.exec(
+            select(model).where(model.consultation_id == consultation_id)
+        ).first()
+        if row is not None:
+            row.status = "draft"
+            if model is CareCardRow:
+                row.version += 1  # invalidate cached approved audio
+            session.add(row)
+    log_action(
+        session,
+        consultation_id,
+        "reopened",
+        before=before,
+        after={"status": "ended", "approved_at": None},
+    )
+    session.commit()
+    return {"status": "ended", "approved_at": None}
 
 
 @router.get("/consultations/{consultation_id}/review", response_model=ReviewResponse)

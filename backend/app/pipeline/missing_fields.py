@@ -28,8 +28,20 @@ _CARD_PATHS: tuple[tuple[str, str, str, Callable[[CareCard], Any]], ...] = (
 )
 
 
+# The extractor renders absent values as "Not stated". They must still appear
+# in the doctor's worklist, otherwise the note looks complete while the value
+# was never actually supplied.
+_EMPTY_MARKERS = {"not stated", "not stated.", "n/a", "na", "none", "null", "-"}
+
+
 def _empty(value: Any) -> bool:
-    return value is None or value == "" or (isinstance(value, list) and not value)
+    if value is None or value == "":
+        return True
+    if isinstance(value, str):
+        return value.strip().lower() in _EMPTY_MARKERS
+    if isinstance(value, list):
+        return not value
+    return False
 
 
 def review_worklist(note: SoapNote | None, card: CareCard | None) -> list[MissingField]:

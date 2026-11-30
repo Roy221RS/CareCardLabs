@@ -1,6 +1,8 @@
 import type { components } from "../types";
 
 export type Patient = components["schemas"]["Patient"];
+export type PatientCreate = components["schemas"]["PatientCreate"];
+export type PatientUpdate = components["schemas"]["PatientUpdate"];
 export type Consultation = components["schemas"]["Consultation"];
 export type ClinicalNoteSummary = components["schemas"]["ClinicalNoteSummary"];
 export type DemoScript = components["schemas"]["DemoScript"];
@@ -16,3 +18,7 @@ export type SoapNote = components["schemas"]["SoapNote"];
 export type CareCard = components["schemas"]["CareCard"];
 export type Medicine = components["schemas"]["Medicine"];
 export type CardMedicine = components["schemas"]["CardMedicine"];
+export type AdviceItem = components["schemas"]["AdviceItem"];
+export type MissingField = components["schemas"]["MissingField"];
+export type ManualEntry = components["schemas"]["ManualEntry"];
+export type ManualEntryResponse = components["schemas"]["ManualEntryResponse"];

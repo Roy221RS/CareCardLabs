@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +18,8 @@ from app.schemas import CareCard
 from app.tts_script import build_script
 
 router = APIRouter()
-AUDIO_DIR = Path(__file__).resolve().parents[2] / "data" / "audio"
+_DEFAULT_AUDIO_DIR = Path(__file__).resolve().parents[2] / "data" / "audio"
+AUDIO_DIR = Path(os.environ.get("CARECARD_AUDIO_DIR") or _DEFAULT_AUDIO_DIR)
 _TTS_UNAVAILABLE = "TTS unavailable — browser voice can be used"
 
 

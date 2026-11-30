@@ -5,13 +5,18 @@ import type {
   DemoScript,
   DrugMatch,
   GenerateResponse,
+  ManualEntry,
+  ManualEntryResponse,
   NoteResponse,
   Patient,
+  PatientCreate,
+  PatientUpdate,
   ReviewResponse,
   SafetyFlag,
   Segment,
   WhatsAppText,
 } from "../lib/api-types";
+import { audioExtension, normalizeAudioMime } from "../audio/mime";
 
 export class ApiError extends Error {
   status: number;
@@ -52,6 +57,9 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const api = {
   patients: () => request<Patient[]>("/patients"),
   patient: (id: number) => request<Patient>(`/patients/${id}`),
+  createPatient: (payload: PatientCreate) => request<Patient>("/patients", json("POST", payload)),
+  updatePatient: (id: number, payload: PatientUpdate) =>
+    request<Patient>(`/patients/${id}`, json("PATCH", payload)),
   demoScripts: () => request<DemoScript[]>("/demo/scripts"),
   consultations: () => request<Consultation[]>("/consultations"),
   clinicalNotes: () => request<ClinicalNoteSummary[]>("/clinical-notes"),
@@ -59,7 +67,13 @@ export const api = {
   createConsultation: (patientId: number, demoScriptId?: string | null) =>
     request<Consultation>("/consultations", json("POST", { patient_id: patientId, demo_script_id: demoScriptId ?? null })),
   consent: (id: number) => request<Consultation>(`/consultations/${id}/consent`, json("POST")),
-  end: (id: number) => request<Consultation>(`/consultations/${id}/end`, json("POST")),
+  end: (id: number, options?: { diarize?: boolean; doctor_speaker?: string | null }) => {
+    const params = new URLSearchParams();
+    if (options?.diarize) params.set("diarize", "true");
+    if (options?.doctor_speaker) params.set("doctor_speaker", options.doctor_speaker);
+    const query = params.toString();
+    return request<Consultation>(`/consultations/${id}/end${query ? `?${query}` : ""}`, json("POST"));
+  },
   patchSegment: (id: number, body: { speaker?: string; text?: string; doctor_fixed?: boolean }) =>
     request<Segment>(`/segments/${id}`, json("PATCH", body)),
   pasteTranscript: (id: number, text: string) =>
@@ -67,8 +81,9 @@ export const api = {
   uploadAudio: (id: number, seq: number, blob: Blob, mime = blob.type || "audio/webm") => {
     const body = new FormData();
     body.append("seq", String(seq));
-    body.append("mime", mime);
-    body.append("audio", blob, `chunk-${seq}.webm`);
+    const cleanMime = normalizeAudioMime(mime);
+    body.append("mime", cleanMime);
+    body.append("audio", blob, `chunk-${seq}.${audioExtension(cleanMime)}`);
     return request<Segment[]>(`/consultations/${id}/audio`, { method: "POST", body });
   },
 
@@ -82,9 +97,12 @@ export const api = {
   resolveFlag: (id: number, action: "resolved" | "acknowledged", note?: string) =>
     request<SafetyFlag>(`/flags/${id}/resolve`, json("POST", { action, note: note ?? null })),
   approve: (id: number) => request<{ status: string; approved_at: string }>(`/consultations/${id}/approve`, json("POST")),
+  reopen: (id: number) => request<{ status: string; approved_at: string | null }>(`/consultations/${id}/reopen`, json("POST")),
+  manualEntry: (id: number, body: ManualEntry) =>
+    request<ManualEntryResponse>(`/consultations/${id}/manual-entry`, json("POST", body)),
   whatsappText: (careCardId: number) => request<WhatsAppText>(`/care-cards/${careCardId}/whatsapp-text`),
   drugMatch: (name: string) =>
-    request<DrugMatch>(`/drugs/match?name=${encodeURIComponent(name)}`),
+    request<DrugMatch>(`/drugs/match?query=${encodeURIComponent(name)}`),
 };
 
 export function careCardAudioUrl(careCardId: number): string {
