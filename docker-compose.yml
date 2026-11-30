@@ -1,0 +1,51 @@
+# One-command start: docker compose up --build
+# Host port 3000 serves the frontend. /api, /ws and /docs proxy to the backend.
+name: triagelabs
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
+    volumes:
+      - carecard-data:/app/data
+    environment:
+      STT_PROVIDER: ${STT_PROVIDER:-mock}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      TTS_PROVIDER: ${TTS_PROVIDER:-browser}
+
+      # Gemini (Google AI Studio)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-}
+      GEMINI_TIMEOUT: ${GEMINI_TIMEOUT:-60}
+
+      # OpenAI-compatible fallback
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+
+      # Sarvam
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_DIARIZE_ON_END: ${SARVAM_DIARIZE_ON_END:-1}
+      SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-bulbul:v3}
+      SARVAM_TTS_SPEAKER: ${SARVAM_TTS_SPEAKER:-}
+      SARVAM_TTS_PACE: ${SARVAM_TTS_PACE:-0.9}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+
+      CONFIDENCE_THRESHOLD: ${CONFIDENCE_THRESHOLD:-0.75}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  carecard-data:

@@ -1,0 +1,63 @@
+[
+  {
+    "brand": "Dolo 650",
+    "aliases": ["dolo", "dolo six fifty", "dollo"],
+    "salts": ["paracetamol"],
+    "strength_mg": 650,
+    "form": "tablet",
+    "class": "analgesic-antipyretic",
+    "paediatric_mg_per_kg_per_dose": [10, 15],
+    "max_doses_per_day": 4
+  },
+  {
+    "brand": "Crocin",
+    "aliases": ["crosin", "crocin advance"],
+    "salts": ["paracetamol"],
+    "strength_mg": 500,
+    "form": "tablet",
+    "class": "analgesic-antipyretic",
+    "paediatric_mg_per_kg_per_dose": [10, 15],
+    "max_doses_per_day": 4
+  },
+  {
+    "brand": "Augmentin 625",
+    "aliases": ["augmentin", "augmenten"],
+    "salts": ["amoxicillin", "clavulanic acid"],
+    "strength_mg": 625,
+    "form": "tablet",
+    "class": "penicillin"
+  },
+  {
+    "brand": "Pan-D",
+    "aliases": ["pan d", "pand", "pan dee"],
+    "salts": ["pantoprazole", "domperidone"],
+    "form": "capsule",
+    "class": "ppi-prokinetic"
+  },
+  {
+    "brand": "Telma 40",
+    "aliases": ["telma", "telma forty"],
+    "salts": ["telmisartan"],
+    "strength_mg": 40,
+    "form": "tablet",
+    "class": "arb"
+  },
+  {
+    "brand": "Azithral 500",
+    "aliases": ["azithral", "azithral five hundred"],
+    "salts": ["azithromycin"],
+    "strength_mg": 500,
+    "form": "tablet",
+    "class": "macrolide"
+  },
+  {
+    "brand": "Calpol 250 Suspension",
+    "aliases": ["calpol", "calpol syrup"],
+    "salts": ["paracetamol"],
+    "strength_mg_per_5ml": 250,
+    "form": "suspension",
+    "class": "analgesic-antipyretic",
+    "paediatric_mg_per_kg_per_dose": [10, 15],
+    "max_doses_per_day": 4
+  }
+]

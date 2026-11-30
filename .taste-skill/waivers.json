@@ -1,0 +1,27 @@
+[
+  {
+    "check": "hero-screen",
+    "target": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "reason": "This route is a dashboard workspace, not a marketing hero; its first cards must stay visible together."
+  },
+  {
+    "check": "one-section",
+    "target": "main#top > div.wrap \"OPD workspaceBilingual OPD Voice Co-Pilo\"",
+    "reason": "The app shell owns one container around the routed dashboard; splitting it would break the clinical layout."
+  },
+  {
+    "check": "one-heading",
+    "target": "div.stack.enter-once > div.grid.grid-3 > section.card.card--mint > h2.card__title \"Start consultation\"",
+    "reason": "Card titles are task headings inside one dashboard container, not headings for full-screen marketing sections."
+  },
+  {
+    "check": "container-edges",
+    "target": "div#root > div.app-shell > div.app-frame > header.topbar \"Skip to contentDDDr. Demo\"",
+    "reason": "The top bar spans its app-frame column by design; the 64-120px marketing container does not apply to this shell."
+  },
+  {
+    "check": "row-lines",
+    "target": "div.wrap > div.stack.enter-once > section.card:nth-of-type(2) > div.grid.grid-3 \"PatientRamesh KumarAnanya GowdaLakshmi D\"",
+    "reason": "Dashboard cards keep their own internal padding; they are not a marketing row spanning the page container edges."
+  }
+]
