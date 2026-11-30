@@ -6,8 +6,6 @@ TriageLabs turns a doctor-patient consultation into a structured SOAP note and a
 patient-readable care card. It is built for busy outpatient clinics where the
 doctor should be looking at the patient, not retyping the visit into a computer.
 
-This repository is the **CareCard Labs** prototype; the running app is branded
-TriageLabs.
 
 > **Prototype notice**
 > This is a demonstration project, not a medical device. Use synthetic patients
